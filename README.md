@@ -1,0 +1,24 @@
+# Life-Ops Board
+
+A calm, friction-aware, single-file HTML/JS Kanban and execution-drawer board designed to eliminate executive-function upkeep. Safe to host directly on a **public GitHub Pages** repository because zero personal data or secrets ever exist in the source code.
+
+## Key Features
+
+- **Friction / Energy Lanes**: Organizes tasks by startup resistance (`Quick Win`, `Medium Discomfort`, `Scary / High Dread`, `When Bandwidth`) rather than rigid project stages.
+- **Uncluttered Cards + Rich Execution Drawers**: Cards stay quiet until clicked open, revealing context summaries, 1-click copyable phone numbers/IDs/addresses, call questions, multi-draft copy blocks (e.g., original letter + reference translation), and checkable micro-steps.
+- **1-Click `✨ Chunk Smaller`**: Breaks intimidating tasks (or remaining unchecked steps) into 2-minute micro-steps using either **Gemini API** or **OpenRouter** (with editable model IDs), falling back gracefully to offline starter steps when no API key is configured.
+- **One-Way AI Task Pack Import**: Paste JSON directly from your AI workflow (or load a `.json` file) with **Smart Merge & Refresh** (updates existing cards by ID/title while keeping checkmarks), **Add New Only**, or **Replace Entire Board**.
+- **Private GitHub Gist Sync**: Syncs `life-ops-board-data.json` (tasks + timestamp only) across devices with unsynced-edit tracking and non-destructive divergence resolution so offline edits are never silently overwritten.
+- **Strict Local-Only Secrets**: API keys and GitHub tokens live strictly in browser `localStorage` (`lifeops_settings_v2`) and are excluded from Gist uploads and JSON exports.
+
+## Hosting on GitHub Pages
+
+1. Push `index.html`, `SCHEMA.md`, `README.md`, and `.gitignore` to a GitHub repository.
+2. In GitHub, open **Settings → Pages** and deploy from the `main` branch (`/ (root)`).
+3. Open your live site and configure optional API keys or Private Gist sync under **Sync & Settings**.
+
+> **Security Tip:** On `username.github.io`, all project sites under that account share the same browser `localStorage` origin. Use a **spending-capped OpenRouter key** (or free-tier Gemini key) and scope your GitHub Personal Access Token strictly to **Gists** (Fine-grained PAT with *Account permissions → Gists: Read and write*, or Classic PAT with only the `gist` scope).
+
+## AI Workflow Integration
+
+See [`SCHEMA.md`](./SCHEMA.md) for the complete JSON schema, Fixed vs. Flexible field contract, Smart Merge rules, and a sanitized worked example for AI skills/agents.

@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life-Ops Board</title>
+  <!-- Tailwind CSS (CDN for zero-build single-file GitHub Pages hosting) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F6F7F9',
+            surface: '#FFFFFF',
+            hairline: '#E4E7EC',
+            ink: {
+              DEFAULT: '#1E242B',
+              muted: '#5B6573',
+              subtle: '#8A94A6',
+            },
+            sage: {
+              DEFAULT: '#2E7D5B',
+              soft: '#EDF7F2',
+              border: '#C5E4D5',
+            },
+            amberwarm: {
+              DEFAULT: '#B46918',
+              soft: '#FEF6EC',
+              border: '#F5D9B3',
+            },
+            terracotta: {
+              DEFAULT: '#C2413B',
+              soft: '#FDF1F0',
+              border: '#F4C9C7',
+            },
+            slatecalm: {
+              DEFAULT: '#466380',
+              soft: '#EEF3F8',
+              border: '#C9D9E8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F6F7F9;
+      color: #1E242B;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Smooth accordion drawer */
+    .drawer-grid {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .drawer-grid.open {
+      grid-template-rows: 1fr;
+    }
+    .drawer-inner {
+      overflow: hidden;
+    }
+
+    .chevron {
+      transition: transform 0.2s ease;
+    }
+    .chevron.rotated {
+      transform: rotate(180deg);
+    }
+
+    /* Drag & Drop cues */
+    .lane-dropzone.drag-over {
+      background-color: rgba(46, 125, 91, 0.06);
+      border-color: #2E7D5B;
+    }
+    .task-card.dragging {
+      opacity: 0.45;
+    }
+    .task-card.drop-before {
+      box-shadow: 0 -2px 0 0 #2E7D5B;
+    }
+    .task-card.drop-after {
+      box-shadow: 0 2px 0 0 #2E7D5B;
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: #D0D5DD;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans selection:bg-sage-soft selection:text-sage">
+
+  <!-- Sticky Header & Filter Bar -->
+  <header class="sticky top-0 z-30 bg-canvas/95 backdrop-blur border-b border-hairline">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 space-y-3">
+
+      <!-- Row 1: Brand, Progress, Primary Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div>
+            <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-ink leading-tight">
+              Life-Ops Board
+            </h1>
+            <div class="flex items-center gap-2.5 mt-1">
+              <div class="w-24 sm:w-32 h-1.5 bg-[#E4E7EC] rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-sage rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <span id="progress-text" class="text-xs font-medium text-ink-muted">0 / 0 done</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- View Toggle -->
+          <div class="inline-flex bg-[#EAECF0] p-0.5 rounded-xl border border-hairline" role="group" aria-label="View layout">
+            <button id="view-board-btn" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-surface text-ink shadow-sm">
+              Board View
+            </button>
+            <button id="view-list-btn" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-ink-muted hover:text-ink">
+              Focused List
+            </button>
+          </div>
+
+          <button id="open-new-task-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-white bg-sage hover:bg-[#25664a] rounded-xl shadow-sm transition">
+            <span>+ Add Task</span>
+          </button>
+
+          <button id="open-import-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-ink bg-surface border border-hairline hover:bg-[#F0F2F5] rounded-xl transition">
+            <span>Import AI Pack</span>
+          </button>
+
+          <button id="open-settings-btn" type="button" class="inline-flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-medium text-ink bg-surface border border-hairline hover:bg-[#F0F2F5] rounded-xl transition">
+            <span>Sync &amp; Settings</span>
+            <span id="sync-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F0F2F5] text-ink-muted">
+              <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-ink-subtle"></span>
+              <span id="sync-status-text">Local Only</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Dynamic Filters -->
+      <div id="filter-bar" class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Urgency Filter -->
+          <div class="flex flex-wrap items-center gap-1" id="urgency-filters">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">Urgency:</span>
+          </div>
+
+          <!-- Track Filter (Dynamic) -->
+          <div class="flex items-center gap-1.5 ml-1">
+            <label for="track-filter" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Track:</label>
+            <select id="track-filter" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="all">All Tracks</option>
+            </select>
+          </div>
+
+          <!-- Timeframe Filter (Dynamic) -->
+          <div class="flex items-center gap-1.5">
+            <label for="timeframe-filter" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Timeframe:</label>
+            <select id="timeframe-filter" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="all">All Timeframes</option>
+            </select>
+          </div>
+
+          <!-- Sort Order -->
+          <div class="flex items-center gap-1.5">
+            <label for="sort-order" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Sort:</label>
+            <select id="sort-order" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="manual">Manual Order</option>
+              <option value="urgency">Urgency First</option>
+            </select>
+          </div>
+
+          <!-- Reset Active Filters -->
+          <button id="reset-filters-btn" type="button" class="hidden px-2.5 py-1 text-xs font-medium text-sage bg-sage-soft border border-sage-border rounded-lg hover:bg-[#dff1e7] transition">
+            Reset filters
+          </button>
+        </div>
+
+        <!-- Hide/Show Completed Toggle -->
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer select-none">
+          <input id="toggle-show-completed" type="checkbox" class="rounded border-hairline text-sage focus:ring-sage/30" />
+          <span>Show Completed (<span id="completed-inline-count">0</span>)</span>
+        </label>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Non-destructive Gist Sync Conflict Banner -->
+  <div id="conflict-banner" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 pt-4">
+    <div class="bg-amberwarm-soft border border-amberwarm-border rounded-2xl p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="text-xs text-ink leading-relaxed">
+        <strong class="text-amberwarm font-semibold">Sync Divergence Detected:</strong>
+        <span id="conflict-banner-msg">Your local board has unsynced edits, and your Private Gist was updated separately. Nothing was overwritten.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="conflict-keep-local-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-white bg-sage hover:bg-[#25664a] rounded-lg transition">
+          Keep Local &amp; Push
+        </button>
+        <button id="conflict-merge-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-surface border border-hairline hover:bg-canvas rounded-lg transition">
+          Smart Merge Both
+        </button>
+        <button id="conflict-use-remote-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-amberwarm bg-surface border border-amberwarm-border hover:bg-amberwarm-soft rounded-lg transition">
+          Use Gist Version
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+    <div id="board-root"></div>
+  </main>
+
+  <!-- ==================== MODAL 1: ADD / EDIT TASK ==================== -->
+  <div id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/35 backdrop-blur-[2px] p-4">
+    <div class="bg-surface border border-hairline rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-hairline">
+        <h2 id="task-modal-title" class="text-base font-semibold text-ink">Add Task</h2>
+        <button type="button" data-close-modal="task-modal" aria-label="Close modal" class="p-1.5 rounded-lg text-ink-subtle hover:text-ink hover:bg-canvas transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="task-form" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="tf-id" />
+
+        <div>
+          <label for="tf-title" class="block text-xs font-medium text-ink-muted mb-1">Task Title *</label>
+          <input id="tf-title" type="text" required placeholder="e.g., Send follow-up inquiry email" class="w-full px-3.5 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 focus:border-sage" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="tf-lane" class="block text-xs font-medium text-ink-muted mb-1">Discomfort / Energy Lane</label>
+            <select id="tf-lane" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="quick_win">Quick Win (Low friction)</option>
+              <option value="medium">Medium Discomfort</option>
+              <option value="scary">Scary / High Dread</option>
+              <option value="bandwidth">When Bandwidth</option>
+            </select>
+          </div>
+          <div>
+            <label for="tf-urgency" class="block text-xs font-medium text-ink-muted mb-1">Urgency</label>
+            <select id="tf-urgency" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="urgent">Urgent</option>
+              <option value="soon">Soon</option>
+              <option value="flexible">Flexible</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="tf-track" class="block text-xs font-medium text-ink-muted mb-1">Track</label>
+            <input id="tf-track" type="text" list="track-suggestions" placeholder="Any custom track" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            <datalist id="track-suggestions"></datalist>
+          </div>
+          <div>
+            <label for="tf-estimate" class="block text-xs font-medium text-ink-muted mb-1">Time Estimate</label>
+            <input id="tf-estimate" type="text" placeholder="e.g., 15 min, 2 hrs" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+          </div>
+          <div>
+            <label for="tf-timeframe" class="block text-xs font-medium text-ink-muted mb-1">Timeframe</label>
+            <input id="tf-timeframe" type="text" list="timeframe-suggestions" placeholder="e.g., This Week" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            <datalist id="timeframe-suggestions">
+              <option value="Today"></option>
+              <option value="This Week"></option>
+              <option value="This Month"></option>
+              <option value="Upcoming"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label for="tf-summary" class="block text-xs font-medium text-ink-muted mb-1">Context Summary (Drawer)</label>
+          <textarea id="tf-summary" rows="3" placeholder="Helpful background, constraints, or reminders to keep right in front of you..." class="w-full px-3.5 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="tf-details" class="block text-xs font-medium text-ink-muted mb-1">Key Details (one per line: Label: Value)</label>
+            <textarea id="tf-details" rows="3" placeholder="Phone: +1 555-0100&#10;Hours: Tue 11:00–12:00" class="w-full px-3 py-2 text-xs bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+          </div>
+          <div>
+            <label for="tf-bullets" class="block text-xs font-medium text-ink-muted mb-1">Questions / Reminders (one per line)</label>
+            <textarea id="tf-bullets" rows="3" placeholder="Ask about expected turnaround time&#10;Confirm required attachments" class="w-full px-3 py-2 text-xs bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+          </div>
+        </div>
+
+        <!-- Multi-CopyBlock Editor -->
+        <div class="p-3.5 bg-canvas/70 border border-hairline rounded-xl space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium text-ink-muted">Copyable Drafts / Scripts</p>
+            <button id="add-copyblock-row-btn" type="button" class="px-2.5 py-1 text-xs font-medium text-sage bg-sage-soft border border-sage-border rounded-lg hover:bg-[#dff1e7] transition">
+              + Add Copy Block
+            </button>
+          </div>
+          <div id="tf-copyblocks-list" class="space-y-2.5"></div>
+          <p id="tf-copyblocks-empty" class="text-[11px] text-ink-subtle italic">No copyable drafts attached. Click "+ Add Copy Block" to attach an email template, letter, or translation.</p>
+        </div>
+
+        <div>
+          <label for="tf-microsteps" class="block text-xs font-medium text-ink-muted mb-1">Micro-Steps (one per line)</label>
+          <textarea id="tf-microsteps" rows="3" placeholder="Open draft&#10;Review details&#10;Send" class="w-full px-3.5 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+          <button type="button" data-close-modal="task-modal" class="px-4 py-2 text-xs sm:text-sm font-medium text-ink-muted hover:text-ink rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-sage hover:bg-[#25664a] rounded-xl transition">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: IMPORT AI PACK ==================== -->
+  <div id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/35 backdrop-blur-[2px] p-4">
+    <div class="bg-surface border border-hairline rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-hairline">
+        <h2 id="import-modal-title" class="text-base font-semibold text-ink">Import AI Pack (JSON)</h2>
+        <button type="button" data-close-modal="import-modal" aria-label="Close modal" class="p-1.5 rounded-lg text-ink-subtle hover:text-ink hover:bg-canvas transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
+          Paste a JSON array of tasks (or <code class="px-1 py-0.5 bg-canvas rounded text-ink">{ "tasks": [...] }</code>) exported from your AI chat, or load a saved <code class="px-1 py-0.5 bg-canvas rounded text-ink">.json</code> backup file.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="ai-pack-input" class="text-xs font-medium text-ink-muted">JSON Payload</label>
+          <div class="flex items-center gap-3">
+            <label class="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer underline-offset-2 hover:underline">
+              <span>Load .json File</span>
+              <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="copy-schema-btn" type="button" class="text-xs font-medium text-sage hover:underline">
+              Copy JSON Schema Prompt
+            </button>
+          </div>
+        </div>
+
+        <textarea id="ai-pack-input" rows="8" placeholder='[{"id": "follow-up-email", "title": "Send follow-up inquiry", "lane": "quick_win", "urgency": "soon", "timeframe": "This Week", "track": "Administration", "estimate": "10 min", "done": false, "microsteps": [], "context": {"summary": ""}}]' class="w-full px-3.5 py-2.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+
+        <!-- Import Modes -->
+        <div class="space-y-2 text-xs text-ink bg-canvas/60 border border-hairline rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Import Behavior</p>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="import-mode" value="merge_update" checked class="mt-0.5 text-sage focus:ring-sage/30" />
+            <span><strong>Smart Merge &amp; Refresh</strong> — adds new tasks and refreshes matching tasks (by ID or title) while keeping your checkmarks</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="import-mode" value="merge_skip" class="mt-0.5 text-sage focus:ring-sage/30" />
+            <span><strong>Add New Only</strong> — skips any task whose ID or title is already on the board</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="import-mode" value="replace" class="mt-0.5 text-terracotta focus:ring-terracotta/30" />
+            <span><strong>Replace Entire Board</strong> — clears current tasks and loads only this pack</span>
+          </label>
+        </div>
+
+        <div id="import-error-msg" class="hidden text-xs text-terracotta bg-terracotta-soft border border-terracotta-border rounded-xl px-3 py-2"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+          <button type="button" data-close-modal="import-modal" class="px-4 py-2 text-xs sm:text-sm font-medium text-ink-muted hover:text-ink rounded-xl transition">Cancel</button>
+          <button id="run-import-btn" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-sage hover:bg-[#25664a] rounded-xl transition">Import Tasks</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: SYNC & SETTINGS ==================== -->
+  <div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/35 backdrop-blur-[2px] p-4">
+    <div class="bg-surface border border-hairline rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-hairline">
+        <h2 id="settings-modal-title" class="text-base font-semibold text-ink">Sync &amp; Settings</h2>
+        <button type="button" data-close-modal="settings-modal" aria-label="Close modal" class="p-1.5 rounded-lg text-ink-subtle hover:text-ink hover:bg-canvas transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-6">
+        <!-- Privacy & Security Notice Banner -->
+        <div class="p-3.5 bg-sage-soft/70 border border-sage-border rounded-xl text-xs text-ink leading-relaxed space-y-1">
+          <p class="text-sage font-semibold">Local-Only Secrets &amp; Browser Security</p>
+          <p class="text-ink-muted">
+            Your API keys and GitHub token live strictly in this browser's <code class="px-1 bg-surface/80 rounded text-ink">localStorage</code> (<code class="px-1 bg-surface/80 rounded text-ink">lifeops_settings_v2</code>) and are <strong>never</strong> uploaded to GitHub Gist or included in JSON exports.
+          </p>
+          <p class="text-ink-muted">
+            <em>Tip:</em> Because browser <code class="px-1 bg-surface/80 rounded text-ink">localStorage</code> is accessible to same-origin pages/extensions (such as other repos on the same <code class="px-1 bg-surface/80 rounded text-ink">*.github.io</code> account), use a spending-capped OpenRouter key or free-tier Gemini key, and scope your GitHub token strictly to Gists.
+          </p>
+        </div>
+
+        <!-- Section 1: AI Provider for Chunk Smaller -->
+        <section class="space-y-3">
+          <h3 class="text-sm font-semibold text-ink">1. AI Chunking Provider ("✨ Chunk Smaller")</h3>
+
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border border-hairline bg-canvas/60 cursor-pointer">
+              <input type="radio" name="ai-provider" value="gemini" class="text-sage focus:ring-sage/30" />
+              <span>Gemini API</span>
+            </label>
+            <label class="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border border-hairline bg-canvas/60 cursor-pointer">
+              <input type="radio" name="ai-provider" value="openrouter" class="text-sage focus:ring-sage/30" />
+              <span>OpenRouter</span>
+            </label>
+          </div>
+
+          <!-- Gemini Config -->
+          <div id="gemini-config-fields" class="space-y-2.5 p-3.5 bg-canvas/50 border border-hairline rounded-xl">
+            <div class="flex items-center justify-between">
+              <label for="set-gemini-key" class="text-xs font-medium text-ink-muted">Gemini API Key</label>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-sage hover:underline">Get key &rarr;</a>
+            </div>
+            <input id="set-gemini-key" type="password" autocomplete="off" placeholder="AIza..." class="w-full px-3 py-2 text-xs font-mono bg-surface border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            <div>
+              <label for="set-gemini-model" class="block text-xs font-medium text-ink-muted mb-1">Gemini Model ID</label>
+              <input id="set-gemini-model" type="text" placeholder="gemini-2.5-flash" class="w-full px-3 py-2 text-xs font-mono bg-surface border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            </div>
+          </div>
+
+          <!-- OpenRouter Config -->
+          <div id="openrouter-config-fields" class="hidden space-y-2.5 p-3.5 bg-canvas/50 border border-hairline rounded-xl">
+            <div class="flex items-center justify-between">
+              <label for="set-or-key" class="text-xs font-medium text-ink-muted">OpenRouter API Key (spending-capped recommended)</label>
+              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-sage hover:underline">Get key &rarr;</a>
+            </div>
+            <input id="set-or-key" type="password" autocomplete="off" placeholder="sk-or-v1-..." class="w-full px-3 py-2 text-xs font-mono bg-surface border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            <div>
+              <label for="set-or-model" class="block text-xs font-medium text-ink-muted mb-1">OpenRouter Model ID</label>
+              <input id="set-or-model" type="text" placeholder="google/gemini-2.5-flash" class="w-full px-3 py-2 text-xs font-mono bg-surface border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Private GitHub Gist Sync -->
+        <section class="space-y-3 pt-4 border-t border-hairline">
+          <h3 class="text-sm font-semibold text-ink">2. Private GitHub Gist Sync</h3>
+          <p class="text-xs text-ink-muted leading-relaxed">
+            Sync tasks across devices using either a <strong>Fine-grained PAT</strong> (Account permissions &rarr; <code class="px-1 py-0.5 bg-canvas rounded text-ink">Gists: Read and write</code>) or a <strong>Classic PAT</strong> with only the <code class="px-1 py-0.5 bg-canvas rounded text-ink">gist</code> scope. Only <code class="px-1 py-0.5 bg-canvas rounded text-ink">life-ops-board-data.json</code> (tasks + timestamp) is synced.
+          </p>
+
+          <div>
+            <label for="set-gh-token" class="block text-xs font-medium text-ink-muted mb-1">GitHub Personal Access Token (Gists only)</label>
+            <input id="set-gh-token" type="password" autocomplete="off" placeholder="github_pat_... or ghp_..." class="w-full px-3.5 py-2 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+          </div>
+
+          <div>
+            <label for="set-gist-id" class="block text-xs font-medium text-ink-muted mb-1">Private Gist ID</label>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <input id="set-gist-id" type="text" placeholder="Paste Gist ID or create new" class="flex-1 min-w-0 px-3.5 py-2 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+              <button id="create-gist-btn" type="button" class="shrink-0 px-3 py-2 text-xs font-medium text-ink bg-canvas border border-hairline hover:bg-[#EAECF0] rounded-xl transition">
+                Create New Private Gist
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input id="set-autosync" type="checkbox" class="rounded border-hairline text-sage focus:ring-sage/30" />
+              <span>Auto-sync on changes &amp; safe load check</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button id="gist-pull-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-surface border border-hairline hover:bg-canvas rounded-lg transition">Pull Now</button>
+              <button id="gist-push-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-white bg-sage hover:bg-[#25664a] rounded-lg transition">Push Now</button>
+            </div>
+          </div>
+
+          <div id="sync-feedback-box" class="hidden text-xs rounded-xl px-3 py-2 border"></div>
+        </section>
+
+        <!-- Section 3: Backup & Clear -->
+        <section class="space-y-3 pt-4 border-t border-hairline">
+          <h3 class="text-sm font-semibold text-ink">3. Export &amp; Board Data</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="export-json-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-canvas border border-hairline hover:bg-[#EAECF0] rounded-lg transition">
+              Download Tasks (.json)
+            </button>
+            <button id="copy-board-json-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-surface border border-hairline hover:bg-canvas rounded-lg transition">
+              Copy Tasks JSON
+            </button>
+            <button id="ask-clear-board-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-terracotta bg-terracotta-soft border border-terracotta-border hover:bg-[#fae2e0] rounded-lg transition">
+              Clear All Tasks
+            </button>
+          </div>
+          <div id="clear-confirm-box" class="hidden flex items-center justify-between gap-2 p-3 bg-terracotta-soft border border-terracotta-border rounded-xl text-xs text-terracotta">
+            <span>Remove all tasks from this board?</span>
+            <div class="flex gap-1.5">
+              <button id="cancel-clear-btn" type="button" class="px-2.5 py-1 bg-surface text-ink rounded-lg border border-hairline">Cancel</button>
+              <button id="confirm-clear-btn" type="button" class="px-2.5 py-1 bg-terracotta text-white rounded-lg font-medium">Yes, Clear</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+          <button type="button" data-close-modal="settings-modal" class="px-4 py-2 text-xs sm:text-sm font-medium text-ink-muted hover:text-ink rounded-xl transition">Close</button>
+          <button id="save-settings-btn" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-sage hover:bg-[#25664a] rounded-xl transition">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 bg-ink text-white text-xs font-medium rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    Saved
+  </div>
+
+  <script>
+    /* =========================================================================
+     * Life-Ops Board — Privacy-First, Blank-Slate Single-File App
+     * Zero hardcoded personal data. Secrets stay strictly in localStorage.
+     * ========================================================================= */
+
+    const TASKS_STORAGE_KEY = 'lifeops_tasks_v2';
+    const SETTINGS_STORAGE_KEY = 'lifeops_settings_v2';
+    const SYNC_META_STORAGE_KEY = 'lifeops_sync_meta_v2';
+    const GIST_FILENAME = 'life-ops-board-data.json';
+
+    const LANES = [
+      { id: 'quick_win', label: 'Quick Win', subtitle: 'Low friction / easy start', dot: 'bg-sage', headerBg: 'bg-sage-soft/80 border-sage-border', titleColor: 'text-sage' },
+      { id: 'medium', label: 'Medium Discomfort', subtitle: 'Mild resistance', dot: 'bg-amberwarm', headerBg: 'bg-amberwarm-soft/80 border-amberwarm-border', titleColor: 'text-amberwarm' },
+      { id: 'scary', label: 'Scary / High Dread', subtitle: 'Intimidating / high friction', dot: 'bg-terracotta', headerBg: 'bg-terracotta-soft/80 border-terracotta-border', titleColor: 'text-terracotta' },
+      { id: 'bandwidth', label: 'When Bandwidth', subtitle: 'Lower urgency / strategic', dot: 'bg-slatecalm', headerBg: 'bg-slatecalm-soft/80 border-slatecalm-border', titleColor: 'text-slatecalm' }
+    ];
+
+    const URGENCIES = [
+      { id: 'all', label: 'All' },
+      { id: 'urgent', label: 'Urgent' },
+      { id: 'soon', label: 'Soon' },
+      { id: 'flexible', label: 'Flexible' }
+    ];
+
+    const URGENCY_RANK = { urgent: 0, soon: 1, flexible: 2 };
+
+    // Curated soft palettes for deterministic custom track auto-coloring
+    const TRACK_PALETTES = [
+      'bg-[#EEF4FF] text-[#3559B7] border-[#D1E0FF]',
+      'bg-[#F4F0FF] text-[#6342B8] border-[#DFD4FF]',
+      'bg-[#EDF7F2] text-[#2A7253] border-[#C6E5D6]',
+      'bg-[#FEF3EB] text-[#B3541E] border-[#F8D6BF]',
+      'bg-[#FDF2F6] text-[#B03A66] border-[#F6CEDE]',
+      'bg-[#ECFAFC] text-[#1D6F7D] border-[#C3EAF0]',
+      'bg-[#F5F7EA] text-[#5B6F1C] border-[#DCE3BE]',
+      'bg-[#F2F4F7] text-[#475467] border-[#D9DFE7]'
+    ];
+
+    let tasks = [];
+    let settings = {
+      aiProvider: 'gemini',
+      geminiApiKey: '',
+      geminiModel: 'gemini-2.5-flash',
+      openrouterApiKey: '',
+      openrouterModel: 'google/gemini-2.5-flash',
+      githubToken: '',
+      gistId: '',
+      autoSync: true
+    };
+
+    let syncMeta = {
+      localUpdatedAt: null,
+      dirty: false,
+      lastSyncedRemoteUpdatedAt: null,
+      lastSyncedHash: null
+    };
+
+    let pendingConflictRemote = null; // { tasks, updatedAt, hash } when divergence occurs
+
+    let ui = {
+      view: 'board', // 'board' | 'list'
+      urgencyFilter: 'all',
+      trackFilter: 'all',
+      timeframeFilter: 'all',
+      sortOrder: 'manual', // 'manual' | 'urgency'
+      showCompleted: false,
+      expanded: {},
+      chunkingId: null,
+      deleteConfirmId: null,
+      syncStatus: 'local',
+      stepDrafts: {} // preserves unsaved "+ Add step..." input text across re-renders
+    };
+
+    const copyRegistry = new Map();
+    let copyIdx = 0;
+    let autoSyncTimer = null;
+    let toastTimer = null;
+
+    /* -------------------- Utilities -------------------- */
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Safely escape text and turn https://... URLs into clickable external links
+    function escapeAndLinkify(str) {
+      const escaped = escapeHtml(str);
+      return escaped.replace(/(https?:\/\/[^\s<)"']+)/g, (match) => {
+        const trailing = match.match(/[.,;:!?]+$/);
+        const suffix = trailing ? trailing[0] : '';
+        const cleanUrl = suffix ? match.slice(0, -suffix.length) : match;
+        return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="text-sage underline hover:text-[#25664a]">${cleanUrl}</a>${suffix}`;
+      });
+    }
+
+    function ensureUniqueIds(taskList) {
+      const seen = new Set();
+      return taskList.map(t => {
+        let candidate = t.id || uid('task');
+        if (seen.has(candidate)) {
+          let n = 2;
+          while (seen.has(`${candidate}-${n}`)) n++;
+          candidate = `${candidate}-${n}`;
+        }
+        seen.add(candidate);
+        return candidate === t.id ? t : { ...t, id: candidate };
+      });
+    }
+
+    function uid(prefix = 'task') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function hashString(str) {
+      let h = 0;
+      const s = String(str || '').trim();
+      for (let i = 0; i < s.length; i++) {
+        h = ((h << 5) - h) + s.charCodeAt(i);
+        h |= 0;
+      }
+      return Math.abs(h);
+    }
+
+    function computeTasksHash(taskList) {
+      return String(hashString(JSON.stringify(taskList || []))) + ':' + (taskList ? taskList.length : 0);
+    }
+
+    function getTrackClasses(track) {
+      return TRACK_PALETTES[hashString(String(track || '').toLowerCase()) % TRACK_PALETTES.length];
+    }
+
+    function urgencyBadge(urgency) {
+      if (urgency === 'urgent') return { label: 'Urgent', cls: 'bg-terracotta-soft text-terracotta border-terracotta-border' };
+      if (urgency === 'soon') return { label: 'Soon', cls: 'bg-amberwarm-soft text-amberwarm border-amberwarm-border' };
+      return { label: 'Flexible', cls: 'bg-canvas text-ink-muted border-hairline' };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    function fallbackExecCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+    }
+
+    function copyText(text, btnEl) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackExecCopy(text));
+      } else {
+        fallbackExecCopy(text);
+      }
+      if (btnEl) {
+        const orig = btnEl.dataset.origText || btnEl.textContent;
+        btnEl.dataset.origText = orig;
+        btnEl.textContent = 'Copied!';
+        setTimeout(() => { btnEl.textContent = orig; }, 1400);
+      }
+      showToast('Copied to clipboard');
+    }
+
+    // Normalize any imported task into the clean flexible schema
+    function normalizeTask(raw) {
+      const validLanes = new Set(LANES.map(l => l.id));
+      const validUrgencies = new Set(['urgent', 'soon', 'flexible']);
+
+      let lane = String(raw?.lane || 'medium').toLowerCase().trim();
+      if (!validLanes.has(lane)) {
+        if (lane.includes('quick')) lane = 'quick_win';
+        else if (lane.includes('scary') || lane.includes('dread') || lane.includes('high')) lane = 'scary';
+        else if (lane.includes('band') || lane.includes('later')) lane = 'bandwidth';
+        else lane = 'medium';
+      }
+
+      let urgency = String(raw?.urgency || 'soon').toLowerCase().trim();
+      if (!validUrgencies.has(urgency)) {
+        if (urgency.includes('urg') || urgency.includes('today') || urgency.includes('high')) urgency = 'urgent';
+        else if (urgency.includes('flex') || urgency.includes('upcom') || urgency.includes('low')) urgency = 'flexible';
+        else urgency = 'soon';
+      }
+
+      const rawSteps = Array.isArray(raw?.microsteps) ? raw.microsteps : [];
+      const microsteps = rawSteps
+        .map(s => typeof s === 'string'
+          ? { text: s.trim(), done: false }
+          : { text: String(s?.text || s?.step || '').trim(), done: Boolean(s?.done) }
+        )
+        .filter(s => s.text);
+
+      const rawCtx = raw?.context && typeof raw.context === 'object'
+        ? raw.context
+        : { summary: typeof raw?.context === 'string' ? raw.context : '' };
+
+      const details = Array.isArray(rawCtx.details)
+        ? rawCtx.details
+            .map(d => ({ label: String(d?.label || '').trim(), value: String(d?.value || '').trim() }))
+            .filter(d => d.label || d.value)
+        : [];
+
+      const bullets = Array.isArray(rawCtx.bullets)
+        ? rawCtx.bullets.map(b => String(b || '').trim()).filter(Boolean)
+        : [];
+
+      const copyBlocks = Array.isArray(rawCtx.copyBlocks)
+        ? rawCtx.copyBlocks
+            .map(c => ({ label: String(c?.label || 'Copyable Draft').trim(), text: String(c?.text || '') }))
+            .filter(c => c.text)
+        : [];
+
+      return {
+        id: raw?.id ? String(raw.id).trim() : uid('task'),
+        title: String(raw?.title || 'Untitled Task').trim(),
+        lane,
+        urgency,
+        timeframe: String(raw?.timeframe || '').trim(),
+        track: String(raw?.track || 'General').trim(),
+        estimate: String(raw?.estimate || '').trim(),
+        done: Boolean(raw?.done),
+        microsteps,
+        context: {
+          summary: String(rawCtx.summary || '').trim(),
+          details,
+          bullets,
+          copyBlocks
+        }
+      };
+    }
+
+    // Smart merge helper used by both AI Pack Import and Gist Conflict Merge
+    function smartMergeTaskLists(existingList, incomingList) {
+      const result = existingList.map(t => JSON.parse(JSON.stringify(t)));
+      const byId = new Map();
+      const byTitle = new Map();
+
+      result.forEach((t, idx) => {
+        byId.set(t.id, idx);
+        byTitle.set(t.title.toLowerCase().trim(), idx);
+      });
+
+      const toPrepend = [];
+      let added = 0;
+      let updated = 0;
+      let unchanged = 0;
+
+      incomingList.forEach(incRaw => {
+        const inc = normalizeTask(incRaw);
+        const normTitle = inc.title.toLowerCase().trim();
+        const matchIdx = byId.has(inc.id)
+          ? byId.get(inc.id)
+          : (byTitle.has(normTitle) ? byTitle.get(normTitle) : -1);
+
+        if (matchIdx === -1) {
+          toPrepend.push(inc);
+          added++;
+          return;
+        }
+
+        const target = result[matchIdx];
+        const beforeJson = JSON.stringify(target);
+
+        // Preserve local completion state; adopt incoming completion if marked true
+        const mergedDone = Boolean(target.done || inc.done);
+
+        // Preserve step checkmarks across refreshes; keep local steps if incoming omitted microsteps
+        let mergedSteps = target.microsteps || [];
+        if (inc.microsteps && inc.microsteps.length > 0) {
+          const doneByStepText = new Map(
+            (target.microsteps || []).map(s => [s.text.toLowerCase().trim(), Boolean(s.done)])
+          );
+          mergedSteps = inc.microsteps.map(s => ({
+            text: s.text,
+            done: Boolean(s.done || doneByStepText.get(s.text.toLowerCase().trim()))
+          }));
+        }
+
+        const updatedTask = {
+          ...target,
+          id: target.id,
+          title: inc.title || target.title,
+          lane: inc.lane || target.lane,
+          urgency: inc.urgency || target.urgency,
+          timeframe: inc.timeframe !== '' ? inc.timeframe : target.timeframe,
+          track: inc.track || target.track,
+          estimate: inc.estimate !== '' ? inc.estimate : target.estimate,
+          done: mergedDone,
+          microsteps: mergedSteps,
+          context: {
+            summary: inc.context.summary !== '' ? inc.context.summary : target.context.summary,
+            details: inc.context.details.length ? inc.context.details : target.context.details,
+            bullets: inc.context.bullets.length ? inc.context.bullets : target.context.bullets,
+            copyBlocks: inc.context.copyBlocks.length ? inc.context.copyBlocks : target.context.copyBlocks
+          }
+        };
+
+        result[matchIdx] = updatedTask;
+        if (JSON.stringify(updatedTask) !== beforeJson) updated++;
+        else unchanged++;
+      });
+
+      return {
+        tasks: ensureUniqueIds([...toPrepend, ...result]),
+        added,
+        updated,
+        unchanged
+      };
+    }
+
+    /* -------------------- Persistence & Safe Gist Sync -------------------- */
+    function saveSyncMeta() {
+      try {
+        localStorage.setItem(SYNC_META_STORAGE_KEY, JSON.stringify(syncMeta));
+      } catch (e) {}
+    }
+
+    function loadLocal() {
+      try {
+        const rawSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (rawSettings) settings = { ...settings, ...JSON.parse(rawSettings) };
+      } catch (e) {}
+
+      try {
+        const rawMeta = localStorage.getItem(SYNC_META_STORAGE_KEY);
+        if (rawMeta) syncMeta = { ...syncMeta, ...JSON.parse(rawMeta) };
+      } catch (e) {}
+
+      try {
+        const rawTasks = localStorage.getItem(TASKS_STORAGE_KEY);
+        if (rawTasks) {
+          const parsed = JSON.parse(rawTasks);
+          const arr = Array.isArray(parsed) ? parsed : parsed?.tasks;
+          tasks = Array.isArray(arr) ? arr.map(normalizeTask) : [];
+        } else {
+          tasks = [];
+        }
+      } catch (e) {
+        tasks = [];
+      }
+
+      if (settings.githubToken && settings.gistId) {
+        updateSyncPill(syncMeta.dirty ? 'unsynced' : 'synced', syncMeta.dirty ? 'Pending Sync' : 'Gist Ready');
+      } else {
+        updateSyncPill('local');
+      }
+    }
+
+    function saveTasks(triggerSync = true) {
+      try {
+        localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {}
+
+      if (triggerSync) {
+        syncMeta.localUpdatedAt = new Date().toISOString();
+        if (settings.githubToken && settings.gistId) {
+          syncMeta.dirty = true;
+          saveSyncMeta();
+          if (settings.autoSync) {
+            scheduleAutoSync();
+          } else {
+            updateSyncPill('unsynced', 'Unsynced Edits');
+          }
+        } else {
+          saveSyncMeta();
+        }
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      } catch (e) {}
+      if (settings.githubToken && settings.gistId) {
+        updateSyncPill(syncMeta.dirty ? 'unsynced' : 'synced', syncMeta.dirty ? 'Unsynced Edits' : 'Synced');
+      } else {
+        updateSyncPill('local');
+      }
+    }
+
+    function updateSyncPill(status, label) {
+      ui.syncStatus = status;
+      const dot = document.getElementById('sync-status-dot');
+      const text = document.getElementById('sync-status-text');
+      const pill = document.getElementById('sync-status-pill');
+
+      if (status === 'synced') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-sage';
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-sage-soft text-sage';
+        text.textContent = label || 'Synced';
+      } else if (status === 'syncing') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amberwarm animate-pulse';
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-amberwarm-soft text-amberwarm';
+        text.textContent = label || 'Syncing...';
+      } else if (status === 'unsynced' || status === 'conflict') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amberwarm';
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-amberwarm-soft text-amberwarm';
+        text.textContent = label || (status === 'conflict' ? 'Sync Conflict' : 'Pending Sync');
+      } else if (status === 'error') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-terracotta';
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-terracotta-soft text-terracotta';
+        text.textContent = label || 'Sync Error';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-ink-subtle';
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F0F2F5] text-ink-muted';
+        text.textContent = label || 'Local Only';
+      }
+    }
+
+    function showConflictBanner(remoteInfo) {
+      pendingConflictRemote = remoteInfo;
+      document.getElementById('conflict-banner').classList.remove('hidden');
+      updateSyncPill('conflict', 'Sync Conflict');
+    }
+
+    function hideConflictBanner() {
+      pendingConflictRemote = null;
+      document.getElementById('conflict-banner').classList.add('hidden');
+    }
+
+    function scheduleAutoSync() {
+      if (pendingConflictRemote) return; // pause background push while user resolves divergence
+      clearTimeout(autoSyncTimer);
+      updateSyncPill('syncing', 'Syncing...');
+      autoSyncTimer = setTimeout(() => pushToGist(true), 1200);
+    }
+
+    function showSyncFeedback(msg, isError = false, htmlContent = null) {
+      const box = document.getElementById('sync-feedback-box');
+      box.classList.remove('hidden');
+      box.className = isError
+        ? 'text-xs rounded-xl px-3 py-2.5 border bg-terracotta-soft border-terracotta-border text-terracotta'
+        : 'text-xs rounded-xl px-3 py-2.5 border bg-sage-soft border-sage-border text-sage';
+      if (htmlContent) {
+        box.innerHTML = htmlContent;
+      } else {
+        box.textContent = msg;
+      }
+    }
+
+    function buildGistPayload() {
+      const updatedAt = syncMeta.localUpdatedAt || new Date().toISOString();
+      syncMeta.localUpdatedAt = updatedAt;
+      // Strictly tasks + timestamp — never settings or API keys
+      return {
+        version: 2,
+        updatedAt,
+        tasks
+      };
+    }
+
+    async function fetchRemoteGistState() {
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(settings.gistId)}`, {
+        headers: {
+          'Authorization': `Bearer ${settings.githubToken}`,
+          'Accept': 'application/vnd.github+json'
+        }
+      });
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const data = await res.json();
+      const file = data.files && data.files[GIST_FILENAME];
+      if (!file) throw new Error(`${GIST_FILENAME} not found in Gist`);
+
+      let rawContent = file.content || '';
+      if (file.truncated && file.raw_url) {
+        const rawRes = await fetch(file.raw_url);
+        if (!rawRes.ok) throw new Error(`Failed reading truncated Gist (${rawRes.status})`);
+        rawContent = await rawRes.text();
+      }
+      if (!rawContent) throw new Error(`${GIST_FILENAME} is empty`);
+
+      const parsed = JSON.parse(rawContent);
+      const arr = Array.isArray(parsed) ? parsed : parsed.tasks;
+      if (!Array.isArray(arr)) throw new Error(`Invalid task list in ${GIST_FILENAME}`);
+
+      const remoteTasks = arr.map(normalizeTask);
+      const remoteUpdatedAt = parsed?.updatedAt || data.updated_at || null;
+      const remoteHash = computeTasksHash(remoteTasks);
+      return { tasks: remoteTasks, updatedAt: remoteUpdatedAt, hash: remoteHash };
+    }
+
+    async function createPrivateGist() {
+      captureSettingsFromForm();
+      if (!settings.githubToken) {
+        showSyncFeedback('Enter your GitHub Personal Access Token first.', true);
+        return;
+      }
+      updateSyncPill('syncing', 'Creating...');
+      try {
+        const payload = buildGistPayload();
+        const res = await fetch('https://api.github.com/gists', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${settings.githubToken}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            description: 'Life-Ops Board Private Sync Data (tasks only)',
+            public: false,
+            files: {
+              [GIST_FILENAME]: {
+                content: JSON.stringify(payload, null, 2)
+              }
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        const data = await res.json();
+        settings.gistId = data.id;
+        document.getElementById('set-gist-id').value = data.id;
+        syncMeta.dirty = false;
+        syncMeta.lastSyncedRemoteUpdatedAt = payload.updatedAt;
+        syncMeta.lastSyncedHash = computeTasksHash(tasks);
+        saveSyncMeta();
+        saveSettings();
+        hideConflictBanner();
+        updateSyncPill('synced');
+        showSyncFeedback(`Private Gist created! Save this Gist ID for other devices: ${data.id}`);
+        showToast('Private Gist created & synced');
+      } catch (err) {
+        updateSyncPill('error');
+        showSyncFeedback(`Could not create Gist (${err.message}). Verify your token grants Gists Read & Write access.`, true);
+      }
+    }
+
+    async function pushToGist(silent = false) {
+      clearTimeout(autoSyncTimer);
+      if (!settings.githubToken || !settings.gistId) {
+        if (!silent) showSyncFeedback('Enter both GitHub Token and Gist ID first.', true);
+        return;
+      }
+      updateSyncPill('syncing');
+      try {
+        const payload = buildGistPayload();
+        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(settings.gistId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${settings.githubToken}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            files: {
+              [GIST_FILENAME]: {
+                content: JSON.stringify(payload, null, 2)
+              }
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        syncMeta.dirty = false;
+        syncMeta.lastSyncedRemoteUpdatedAt = payload.updatedAt;
+        syncMeta.lastSyncedHash = computeTasksHash(tasks);
+        saveSyncMeta();
+        hideConflictBanner();
+        updateSyncPill('synced');
+        if (!silent) {
+          showSyncFeedback('Pushed tasks to your private Gist.');
+          showToast('Synced to Gist');
+        }
+      } catch (err) {
+        updateSyncPill('error');
+        if (!silent) showSyncFeedback(`Push failed: ${err.message}`, true);
+      }
+    }
+
+    function adoptRemoteState(remote) {
+      tasks = remote.tasks;
+      saveTasks(false);
+      syncMeta.dirty = false;
+      syncMeta.localUpdatedAt = remote.updatedAt || new Date().toISOString();
+      syncMeta.lastSyncedRemoteUpdatedAt = remote.updatedAt;
+      syncMeta.lastSyncedHash = remote.hash;
+      saveSyncMeta();
+      hideConflictBanner();
+      render();
+      updateSyncPill('synced');
+    }
+
+    async function pullFromGist(silent = false, forceOverwrite = false) {
+      if (!settings.githubToken || !settings.gistId) {
+        if (!silent) showSyncFeedback('Enter both GitHub Token and Gist ID first.', true);
+        return;
+      }
+
+      if (!silent && !forceOverwrite && syncMeta.dirty && tasks.length > 0) {
+        showSyncFeedback(
+          '',
+          true,
+          `<div class="flex flex-wrap items-center justify-between gap-2">
+            <span>You have unsynced local changes. Overwrite local board with Gist?</span>
+            <button type="button" id="confirm-force-pull-btn" class="px-2.5 py-1 bg-terracotta text-white rounded-lg font-medium">Overwrite &amp; Pull</button>
+          </div>`
+        );
+        return;
+      }
+
+      updateSyncPill('syncing', 'Pulling...');
+      try {
+        const remote = await fetchRemoteGistState();
+        adoptRemoteState(remote);
+        if (!silent) {
+          showSyncFeedback('Pulled latest tasks from your private Gist.');
+          showToast('Board synced from Gist');
+        }
+      } catch (err) {
+        updateSyncPill('error');
+        if (!silent) showSyncFeedback(`Pull failed: ${err.message}`, true);
+      }
+    }
+
+    // Safe startup check: never clobbers unsynced offline/local edits
+    async function reconcileGistOnStartup() {
+      if (!settings.githubToken || !settings.gistId || !settings.autoSync) return;
+      updateSyncPill('syncing', 'Checking Gist...');
+      try {
+        const remote = await fetchRemoteGistState();
+        const localHash = computeTasksHash(tasks);
+
+        // 1. Identical content -> clean & synced
+        if (remote.hash === localHash) {
+          syncMeta.dirty = false;
+          syncMeta.lastSyncedRemoteUpdatedAt = remote.updatedAt;
+          syncMeta.lastSyncedHash = remote.hash;
+          saveSyncMeta();
+          updateSyncPill('synced');
+          return;
+        }
+
+        // 2. Fresh/empty local board with no pending edits -> pull cleanly
+        if (tasks.length === 0 && !syncMeta.dirty && remote.tasks.length > 0) {
+          adoptRemoteState(remote);
+          showToast('Loaded tasks from private Gist');
+          return;
+        }
+
+        // 3. Local has unsynced edits (e.g. offline work or tab closed before debounce finished)
+        if (syncMeta.dirty) {
+          const remoteChanged = syncMeta.lastSyncedHash
+            ? remote.hash !== syncMeta.lastSyncedHash
+            : remote.tasks.length > 0;
+          if (!remoteChanged) {
+            // Remote hasn't changed since last sync -> safe to push pending local changes
+            await pushToGist(true);
+          } else {
+            // Both sides changed -> surface calm resolution banner without overwriting
+            showConflictBanner(remote);
+          }
+          return;
+        }
+
+        // 4. Local is clean, check timestamp so we never overwrite newer local state with older Gist
+        const localTs = syncMeta.localUpdatedAt ? Date.parse(syncMeta.localUpdatedAt) : 0;
+        const remoteTs = remote.updatedAt ? Date.parse(remote.updatedAt) : 0;
+        if (localTs && remoteTs && remoteTs < localTs && tasks.length > 0) {
+          showConflictBanner(remote);
+          return;
+        }
+
+        // 5. Remote is newer and local has no unsynced changes -> safe to pull
+        adoptRemoteState(remote);
+      } catch (err) {
+        updateSyncPill('error', 'Offline / Sync Err');
+      }
+    }
+
+    /* -------------------- Resilient AI Response Parser -------------------- */
+    function extractStepsFromAIResponse(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return [];
+
+      const candidates = [];
+      const stripped = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+      candidates.push(stripped);
+
+      // Extract fenced code block if surrounded by prose
+      const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch && fenceMatch[1]) candidates.push(fenceMatch[1].trim());
+
+      // Extract first balanced-looking [...] array or {...} object
+      const firstBracket = text.indexOf('[');
+      const lastBracket = text.lastIndexOf(']');
+      if (firstBracket !== -1 && lastBracket > firstBracket) {
+        candidates.push(text.slice(firstBracket, lastBracket + 1));
+      }
+      const firstBrace = text.indexOf('{');
+      const lastBrace = text.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        candidates.push(text.slice(firstBrace, lastBrace + 1));
+      }
+
+      const normalizeItems = (arr) => arr
+        .map(item => {
+          if (typeof item === 'string') return item.trim();
+          if (item && typeof item === 'object') {
+            return String(item.text || item.step || item.title || item.description || '').trim();
+          }
+          return '';
+        })
+        .filter(Boolean);
+
+      for (const candidate of candidates) {
+        try {
+          const parsed = JSON.parse(candidate);
+          if (Array.isArray(parsed)) {
+            const out = normalizeItems(parsed);
+            if (out.length) return out;
+          } else if (parsed && typeof parsed === 'object') {
+            const arrProp = parsed.steps || parsed.microsteps || parsed.micro_steps || parsed.items || parsed.tasks ||
+              Object.values(parsed).find(v => Array.isArray(v));
+            if (Array.isArray(arrProp)) {
+              const out = normalizeItems(arrProp);
+              if (out.length) return out;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Last-resort fallback: bulleted or numbered plain-text lines
+      const lines = stripped
+        .split('\n')
+        .map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+        .filter(l => l.length > 3 && l.length < 220 && !l.startsWith('{') && !l.startsWith('['));
+      return lines.length >= 2 ? lines.slice(0, 5) : [];
+    }
+
+    /* -------------------- 1-Click "✨ Chunk Smaller" (Gemini + OpenRouter) -------------------- */
+    async function chunkTaskSmaller(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const provider = settings.aiProvider || 'gemini';
+      const activeKey = provider === 'openrouter' ? settings.openrouterApiKey : settings.geminiApiKey;
+
+      // Graceful offline fallback when no API key is configured
+      if (!activeKey) {
+        const starters = [
+          'Open the needed tab, document, or contact info (just look, no pressure)',
+          'Do only the first tiny 2-minute piece of this task',
+          'Jot down one quick note on what is left (or mark it done)'
+        ];
+        task.microsteps = task.microsteps || [];
+        const existingSet = new Set(task.microsteps.map(s => s.text.toLowerCase().trim()));
+        let added = 0;
+        starters.forEach(text => {
+          if (!existingSet.has(text.toLowerCase().trim())) {
+            task.microsteps.push({ text, done: false });
+            added++;
+          }
+        });
+        saveTasks(true);
+        render();
+        showToast(
+          added
+            ? 'Added starter steps — add a Gemini or OpenRouter key in Settings for tailored AI chunking'
+            : 'Starter steps already added — configure an API key in Settings for tailored AI chunking'
+        );
+        return;
+      }
+
+      ui.chunkingId = taskId;
+      render();
+
+      const existingSteps = task.microsteps || [];
+      const nextUnchecked = existingSteps.filter(s => !s.done).map(s => s.text);
+
+      const prompt = `You are an executive-function coach helping someone who feels stuck or overwhelmed.
+Break the task below into 3 to 5 tiny, concrete, ultra-low-friction micro-steps (2–5 minutes each) that make starting effortless.
+${nextUnchecked.length ? 'The task already has steps; generate smaller, gentler starter actions for the remaining unchecked work without repeating existing step wording.' : ''}
+
+Task Title: ${task.title}
+Discomfort Lane: ${task.lane}
+Time Estimate: ${task.estimate || 'Unspecified'}
+Full Context Drawer: ${JSON.stringify(task.context || {})}
+Existing Micro-Steps: ${JSON.stringify(existingSteps)}
+
+Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No markdown fences, no commentary.`;
+
+      try {
+        let rawText = '';
+        if (provider === 'openrouter') {
+          const model = settings.openrouterModel || 'google/gemini-2.5-flash';
+          const referer = (window.location.origin && window.location.origin !== 'null')
+            ? window.location.origin
+            : 'https://github.com';
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${activeKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': referer,
+              'X-Title': 'Life-Ops Board'
+            },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: 'user', content: prompt }]
+            })
+          });
+          if (!res.ok) {
+            let detail = `OpenRouter ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson?.error?.message) detail = errJson.error.message;
+            } catch (e) {}
+            throw new Error(detail);
+          }
+          const data = await res.json();
+          rawText = data?.choices?.[0]?.message?.content || '';
+        } else {
+          const model = settings.geminiModel || 'gemini-2.5-flash';
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(activeKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          if (!res.ok) {
+            let detail = `Gemini ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson?.error?.message) detail = errJson.error.message;
+            } catch (e) {}
+            throw new Error(detail);
+          }
+          const data = await res.json();
+          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+
+        const extracted = extractStepsFromAIResponse(rawText);
+        if (!extracted.length) throw new Error('Could not parse micro-steps from model response');
+
+        task.microsteps = task.microsteps || [];
+        const existingSet = new Set(task.microsteps.map(s => s.text.toLowerCase().trim()));
+        let added = 0;
+        extracted.slice(0, 5).forEach(txt => {
+          if (txt && !existingSet.has(txt.toLowerCase().trim())) {
+            task.microsteps.push({ text: txt, done: false });
+            existingSet.add(txt.toLowerCase().trim());
+            added++;
+          }
+        });
+        saveTasks(true);
+        showToast(added ? `Added ${added} micro-step${added === 1 ? '' : 's'}` : 'No new unique steps returned');
+      } catch (err) {
+        showToast(`AI chunking failed: ${err.message}`);
+      } finally {
+        ui.chunkingId = null;
+        render();
+      }
+    }
+
+    /* -------------------- Filtering, Sorting & Rendering -------------------- */
+    function hasActiveFilters() {
+      return ui.urgencyFilter !== 'all' || ui.trackFilter !== 'all' || ui.timeframeFilter !== 'all';
+    }
+
+    function getFilteredTasks() {
+      const filtered = tasks.filter(t => {
+        if (!ui.showCompleted && t.done) return false;
+        if (ui.urgencyFilter !== 'all' && t.urgency !== ui.urgencyFilter) return false;
+        if (ui.trackFilter !== 'all' && (t.track || 'General') !== ui.trackFilter) return false;
+        if (ui.timeframeFilter !== 'all' && (t.timeframe || '') !== ui.timeframeFilter) return false;
+        return true;
+      });
+
+      if (ui.sortOrder === 'urgency') {
+        return [...filtered].sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          return (URGENCY_RANK[a.urgency] ?? 1) - (URGENCY_RANK[b.urgency] ?? 1);
+        });
+      }
+      return filtered;
+    }
+
+    function captureStepInputDrafts() {
+      document.querySelectorAll('form[data-action="add-step-form"]').forEach(form => {
+        const card = form.closest('article[data-task-id]');
+        const input = form.querySelector('input');
+        if (card && input) {
+          ui.stepDrafts[card.dataset.taskId] = input.value;
+        }
+      });
+    }
+
+    function renderHeaderAndFilters() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+      document.getElementById('progress-text').textContent = `${done} / ${total} done`;
+      document.getElementById('completed-inline-count').textContent = done;
+      document.getElementById('toggle-show-completed').checked = ui.showCompleted;
+      document.getElementById('sort-order').value = ui.sortOrder;
+
+      // View toggle
+      const boardBtn = document.getElementById('view-board-btn');
+      const listBtn = document.getElementById('view-list-btn');
+      boardBtn.className = ui.view === 'board'
+        ? 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-surface text-ink shadow-sm'
+        : 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-ink-muted hover:text-ink';
+      listBtn.className = ui.view === 'list'
+        ? 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-surface text-ink shadow-sm'
+        : 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-ink-muted hover:text-ink';
+
+      // Urgency pills
+      const urgEl = document.getElementById('urgency-filters');
+      urgEl.innerHTML = `<span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">Urgency:</span>` +
+        URGENCIES.map(u => {
+          const active = ui.urgencyFilter === u.id;
+          return `<button type="button" data-urgency="${u.id}" aria-pressed="${active}" class="px-2.5 py-1 text-xs font-medium rounded-full border transition ${
+            active ? 'bg-ink text-white border-ink' : 'bg-surface text-ink-muted border-hairline hover:text-ink'
+          }">${u.label}</button>`;
+        }).join('');
+
+      // Dynamic Tracks
+      const tracks = Array.from(new Set(tasks.map(t => t.track || 'General'))).sort((a, b) => a.localeCompare(b));
+      const trackSel = document.getElementById('track-filter');
+      if (ui.trackFilter !== 'all' && !tracks.includes(ui.trackFilter)) ui.trackFilter = 'all';
+      trackSel.innerHTML = `<option value="all">All Tracks</option>` +
+        tracks.map(tr => `<option value="${escapeHtml(tr)}" ${tr === ui.trackFilter ? 'selected' : ''}>${escapeHtml(tr)}</option>`).join('');
+
+      // Update Track datalist for Add/Edit modal
+      const trackDatalist = document.getElementById('track-suggestions');
+      trackDatalist.innerHTML = tracks.map(tr => `<option value="${escapeHtml(tr)}"></option>`).join('');
+
+      // Dynamic Timeframes
+      const timeframes = Array.from(new Set(tasks.map(t => t.timeframe).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      const tfSel = document.getElementById('timeframe-filter');
+      if (ui.timeframeFilter !== 'all' && !timeframes.includes(ui.timeframeFilter)) ui.timeframeFilter = 'all';
+      tfSel.innerHTML = `<option value="all">All Timeframes</option>` +
+        timeframes.map(tf => `<option value="${escapeHtml(tf)}" ${tf === ui.timeframeFilter ? 'selected' : ''}>${escapeHtml(tf)}</option>`).join('');
+
+      // Reset filters button visibility
+      document.getElementById('reset-filters-btn').classList.toggle('hidden', !hasActiveFilters());
+    }
+
+    function renderCard(task) {
+      const isOpen = Boolean(ui.expanded[task.id]);
+      const steps = task.microsteps || [];
+      const doneSteps = steps.filter(s => s.done).length;
+      const urg = urgencyBadge(task.urgency);
+      const ctx = task.context || {};
+      const isChunking = ui.chunkingId === task.id;
+      const showDeleteConfirm = ui.deleteConfirmId === task.id;
+      const stepDraftValue = ui.stepDrafts[task.id] || '';
+
+      const detailsHtml = (ctx.details || []).length ? `
+        <div class="grid grid-cols-1 gap-1.5 bg-canvas/80 border border-hairline/80 rounded-xl p-2.5">
+          ${ctx.details.map(d => {
+            const detailCopyKey = `cp-${++copyIdx}`;
+            copyRegistry.set(detailCopyKey, d.value || d.label);
+            return `
+              <div class="flex items-start justify-between gap-2 text-xs leading-snug group/detail">
+                <div class="min-w-0 flex-1">
+                  ${d.label ? `<span class="font-semibold text-ink-muted">${escapeHtml(d.label)}:</span>` : ''}
+                  <span class="text-ink ${d.label ? 'ml-1' : ''} break-words">${escapeAndLinkify(d.value)}</span>
+                </div>
+                ${d.value ? `
+                  <button type="button" data-copy-key="${detailCopyKey}" class="copy-block-btn opacity-0 group-hover/detail:opacity-100 focus:opacity-100 shrink-0 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted bg-surface border border-hairline rounded hover:text-ink transition">
+                    Copy
+                  </button>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      const bulletsHtml = (ctx.bullets || []).length ? `
+        <div class="space-y-1">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Questions / Reminders</p>
+          <ul class="list-disc pl-4 space-y-1 text-xs text-ink/90 leading-relaxed">
+            ${ctx.bullets.map(b => `<li>${escapeAndLinkify(b)}</li>`).join('')}
+          </ul>
+        </div>
+      ` : '';
+
+      const copyBlocksHtml = (ctx.copyBlocks || []).map(cb => {
+        const key = `cp-${++copyIdx}`;
+        copyRegistry.set(key, cb.text);
+        return `
+          <div class="bg-canvas border border-hairline rounded-xl overflow-hidden">
+            <div class="flex items-center justify-between px-3 py-1.5 border-b border-hairline bg-[#EEF0F4]">
+              <span class="text-[11px] font-medium text-ink-muted truncate">${escapeHtml(cb.label || 'Copyable Draft')}</span>
+              <button type="button" data-copy-key="${key}" class="copy-block-btn shrink-0 px-2 py-0.5 text-[11px] font-medium text-ink bg-surface border border-hairline rounded-md hover:border-ink-subtle transition">Copy</button>
+            </div>
+            <pre class="p-2.5 text-[11px] font-mono text-ink/90 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">${escapeHtml(cb.text)}</pre>
+          </div>
+        `;
+      }).join('');
+
+      const stepsHtml = steps.map((s, idx) => `
+        <li class="flex items-start gap-2 group">
+          <button type="button" data-action="toggle-step" data-step-idx="${idx}" aria-label="Toggle micro-step done" class="mt-0.5 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition ${
+            s.done ? 'bg-sage border-sage text-white' : 'border-[#C5CCD6] bg-surface hover:border-sage'
+          }">
+            ${s.done ? '<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+          </button>
+          <span class="flex-1 text-xs leading-snug ${s.done ? 'line-through text-ink-subtle' : 'text-ink/90'}">${escapeHtml(s.text)}</span>
+          <button type="button" data-action="delete-step" data-step-idx="${idx}" aria-label="Remove step" class="opacity-0 group-hover:opacity-100 focus:opacity-100 text-ink-subtle hover:text-terracotta px-1 text-xs transition">&times;</button>
+        </li>
+      `).join('');
+
+      // Note: draggable is enabled dynamically ONLY from the card header so text inside the drawer remains freely selectable!
+      return `
+        <article
+          data-task-id="${escapeHtml(task.id)}"
+          class="task-card bg-surface border border-hairline rounded-2xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#CDD3DC] transition ${task.done ? 'opacity-75' : ''}"
+        >
+          <!-- Collapsed Header (Drag Handle Zone) -->
+          <div data-card-header="true" class="p-3.5 flex items-start gap-2.5 cursor-grab active:cursor-grabbing">
+            <span aria-hidden="true" title="Drag to move or reorder" class="mt-1 -ml-1 shrink-0 text-ink-subtle/50 hover:text-ink-subtle select-none">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+                <circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/>
+                <circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/>
+                <circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/>
+              </svg>
+            </span>
+
+            <button
+              type="button"
+              data-action="toggle-done"
+              aria-label="Toggle task done"
+              class="mt-0.5 shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center cursor-pointer transition ${
+                task.done ? 'bg-sage border-sage text-white' : 'border-[#C5CCD6] hover:border-sage bg-surface'
+              }"
+            >
+              ${task.done ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </button>
+
+            <div class="flex-1 min-w-0">
+              <div role="button" tabindex="0" data-action="toggle-drawer" aria-expanded="${isOpen}" class="w-full text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/40 rounded cursor-pointer">
+                <p class="text-sm font-medium leading-snug ${task.done ? 'line-through text-ink-subtle' : 'text-ink group-hover:text-sage'} transition">
+                  ${escapeHtml(task.title)}
+                </p>
+              </div>
+
+              <!-- Metadata Pills -->
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                ${task.estimate ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-canvas text-ink-muted border border-hairline">${escapeHtml(task.estimate)}</span>` : ''}
+                <span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${urg.cls}">${urg.label}</span>
+                ${task.timeframe ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F2F4F7] text-ink-muted border border-hairline">${escapeHtml(task.timeframe)}</span>` : ''}
+                ${task.track ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${getTrackClasses(task.track)}">${escapeHtml(task.track)}</span>` : ''}
+                ${steps.length > 0 ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full ${doneSteps === steps.length ? 'bg-sage-soft text-sage' : 'bg-canvas text-ink-subtle'}">${doneSteps}/${steps.length}</span>` : ''}
+              </div>
+            </div>
+
+            <button type="button" data-action="toggle-drawer" aria-expanded="${isOpen}" aria-label="Expand task drawer" class="shrink-0 p-1.5 -mr-1 rounded-lg text-ink-subtle hover:text-ink hover:bg-canvas cursor-pointer transition">
+              <svg class="chevron w-4 h-4 ${isOpen ? 'rotated' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Expandable Execution Drawer -->
+          <div class="drawer-grid ${isOpen ? 'open' : ''}">
+            <div class="drawer-inner">
+              <div class="px-3.5 pb-3.5 pt-3 border-t border-hairline/80 space-y-3.5">
+
+                ${ctx.summary ? `
+                  <div class="bg-canvas/70 border border-hairline/80 rounded-xl p-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mb-1">Context</p>
+                    <p class="text-xs text-ink/90 whitespace-pre-wrap leading-relaxed">${escapeAndLinkify(ctx.summary)}</p>
+                  </div>
+                ` : ''}
+
+                ${detailsHtml}
+                ${bulletsHtml}
+                ${copyBlocksHtml}
+
+                <!-- Micro-Steps -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Micro-Steps</span>
+                    <button
+                      type="button"
+                      data-action="chunk-smaller"
+                      ${isChunking ? 'disabled' : ''}
+                      class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-sage-border bg-sage-soft text-sage hover:bg-[#dff1e7] disabled:opacity-60 transition"
+                    >
+                      <span>${isChunking ? 'Chunking...' : '✨ Chunk Smaller'}</span>
+                    </button>
+                  </div>
+
+                  <ul class="space-y-1.5">${stepsHtml || '<li class="text-xs text-ink-subtle italic">No micro-steps yet.</li>'}</ul>
+
+                  <form data-action="add-step-form" class="flex gap-1.5 pt-1">
+                    <input type="text" value="${escapeHtml(stepDraftValue)}" placeholder="+ Add step..." class="flex-1 px-2.5 py-1.5 text-xs bg-canvas/60 border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+                    <button type="submit" class="px-2.5 py-1.5 text-xs font-medium text-ink-muted bg-canvas border border-hairline rounded-lg hover:text-ink">Add</button>
+                  </form>
+                </div>
+
+                <!-- Card Footer Controls -->
+                <div class="pt-2.5 border-t border-hairline/80 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-[11px] text-ink-subtle">Lane:</label>
+                    <select data-action="move-lane" aria-label="Move task to lane" class="text-[11px] font-medium text-ink bg-canvas border border-hairline rounded-lg px-2 py-1 focus:outline-none">
+                      ${LANES.map(l => `<option value="${l.id}" ${l.id === task.lane ? 'selected' : ''}>${l.label}</option>`).join('')}
+                    </select>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <button type="button" data-action="edit-task" class="text-xs font-medium text-ink-muted hover:text-ink transition">Edit</button>
+                    ${showDeleteConfirm ? `
+                      <span class="text-xs text-terracotta">Delete?</span>
+                      <button type="button" data-action="confirm-delete" class="text-xs font-semibold text-terracotta hover:underline">Yes</button>
+                      <button type="button" data-action="cancel-delete" class="text-xs text-ink-muted hover:text-ink">No</button>
+                    ` : `
+                      <button type="button" data-action="ask-delete" class="text-xs font-medium text-ink-subtle hover:text-terracotta transition">Delete</button>
+                    `}
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderEmptyState() {
+      return `
+        <div class="max-w-xl mx-auto my-12 bg-surface border border-hairline rounded-3xl p-8 sm:p-10 text-center shadow-sm space-y-5">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-sage-soft border border-sage-border flex items-center justify-center text-sage text-xl">
+            ✦
+          </div>
+          <div class="space-y-2">
+            <h2 class="text-lg sm:text-xl font-semibold text-ink">Your Life-Ops Board is clean and ready</h2>
+            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
+              No personal data is stored in this app's source code. Import a JSON task pack from your AI chat, add a task manually, or connect your private GitHub Gist to sync across devices.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button type="button" data-empty-action="import" class="px-4 py-2.5 text-xs sm:text-sm font-medium text-white bg-sage hover:bg-[#25664a] rounded-xl shadow-sm transition">
+              Import AI Pack (JSON)
+            </button>
+            <button type="button" data-empty-action="new" class="px-4 py-2.5 text-xs sm:text-sm font-medium text-ink bg-surface border border-hairline hover:bg-canvas rounded-xl transition">
+              + Add Task
+            </button>
+            <button type="button" data-empty-action="settings" class="px-4 py-2.5 text-xs sm:text-sm font-medium text-ink-muted bg-canvas border border-hairline hover:text-ink rounded-xl transition">
+              Sync &amp; Settings
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNoFilterMatchesState() {
+      const hiddenCompleted = tasks.filter(t => t.done).length;
+      const onlyCompletedRemain = !ui.showCompleted && hiddenCompleted === tasks.length;
+      return `
+        <div class="max-w-lg mx-auto my-8 bg-surface border border-hairline rounded-2xl p-7 text-center space-y-3">
+          <p class="text-sm font-medium text-ink">
+            ${onlyCompletedRemain ? `All ${hiddenCompleted} task${hiddenCompleted === 1 ? ' is' : 's are'} completed!` : 'No tasks match your active filters.'}
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            ${hasActiveFilters() ? `
+              <button type="button" data-empty-action="reset-filters" class="px-3.5 py-1.5 text-xs font-medium text-sage bg-sage-soft border border-sage-border rounded-xl hover:bg-[#dff1e7] transition">
+                Reset Filters
+              </button>
+            ` : ''}
+            ${!ui.showCompleted && hiddenCompleted > 0 ? `
+              <button type="button" data-empty-action="show-completed" class="px-3.5 py-1.5 text-xs font-medium text-ink bg-canvas border border-hairline rounded-xl hover:bg-[#EAECF0] transition">
+                Show Completed (${hiddenCompleted})
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function render(focusStepTaskId = null) {
+      captureStepInputDrafts();
+      copyRegistry.clear();
+      copyIdx = 0;
+      renderHeaderAndFilters();
+
+      const root = document.getElementById('board-root');
+
+      if (tasks.length === 0) {
+        root.innerHTML = renderEmptyState();
+        return;
+      }
+
+      const visible = getFilteredTasks();
+      if (visible.length === 0) {
+        root.innerHTML = renderNoFilterMatchesState();
+        return;
+      }
+
+      if (ui.view === 'board') {
+        root.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+            ${LANES.map(lane => {
+              const laneTasks = visible.filter(t => t.lane === lane.id);
+              return `
+                <section
+                  data-lane="${lane.id}"
+                  class="lane-dropzone flex flex-col bg-[#ECEFF3]/70 border border-hairline rounded-2xl p-3 min-h-[240px] transition-colors"
+                >
+                  <div class="flex items-center justify-between px-2.5 py-2 mb-3 rounded-xl border ${lane.headerBg}">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2 h-2 rounded-full shrink-0 ${lane.dot}"></span>
+                      <div class="min-w-0">
+                        <h2 class="text-xs font-semibold ${lane.titleColor} truncate">${lane.label}</h2>
+                        <p class="text-[10px] text-ink-muted truncate">${lane.subtitle}</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-semibold ${lane.titleColor} px-1.5">${laneTasks.length}</span>
+                  </div>
+
+                  <div class="space-y-2.5 flex-1">
+                    ${laneTasks.length
+                      ? laneTasks.map(renderCard).join('')
+                      : `<p class="text-xs text-ink-subtle text-center py-8 px-2">No tasks here</p>`
+                    }
+                  </div>
+                </section>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        const sections = LANES.map(lane => {
+          const laneTasks = visible.filter(t => t.lane === lane.id);
+          if (!laneTasks.length) return '';
+          return `
+            <section data-lane="${lane.id}" class="lane-dropzone space-y-2.5 rounded-2xl p-1 transition-colors">
+              <div class="flex items-center gap-2 px-1">
+                <span class="w-2 h-2 rounded-full ${lane.dot}"></span>
+                <h2 class="text-xs font-semibold uppercase tracking-wider ${lane.titleColor}">${lane.label}</h2>
+                <span class="text-xs text-ink-subtle">(${laneTasks.length})</span>
+              </div>
+              <div class="space-y-2.5">${laneTasks.map(renderCard).join('')}</div>
+            </section>
+          `;
+        }).filter(Boolean).join('');
+
+        root.innerHTML = `<div class="max-w-2xl mx-auto space-y-6">${sections}</div>`;
+      }
+
+      if (focusStepTaskId) {
+        const targetInput = root.querySelector(`article[data-task-id="${CSS.escape(focusStepTaskId)}"] form[data-action="add-step-form"] input`);
+        if (targetInput) targetInput.focus();
+      }
+    }
+
+    /* -------------------- Modals & Multi-CopyBlock Editor -------------------- */
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function getOpenModalIds() {
+      return ['task-modal', 'import-modal', 'settings-modal'].filter(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+    }
+
+    function syncCopyBlocksEmptyHint() {
+      const list = document.getElementById('tf-copyblocks-list');
+      const hint = document.getElementById('tf-copyblocks-empty');
+      hint.classList.toggle('hidden', list.children.length > 0);
+    }
+
+    function appendCopyBlockEditorRow(label = '', text = '', focusLabel = false) {
+      const list = document.getElementById('tf-copyblocks-list');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'copyblock-editor-row p-2.5 bg-surface border border-hairline rounded-xl space-y-2';
+      wrapper.innerHTML = `
+        <div class="flex items-center gap-2">
+          <input type="text" data-cb-label placeholder="Label (e.g., Email Draft or Translation)" class="flex-1 px-2.5 py-1.5 text-xs bg-canvas/60 border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+          <button type="button" data-remove-cb aria-label="Remove copy block" class="px-2 py-1 text-xs font-medium text-ink-subtle hover:text-terracotta rounded-lg hover:bg-terracotta-soft transition">Remove</button>
+        </div>
+        <textarea rows="3" data-cb-text placeholder="Paste copyable draft, letter, or reference translation..." class="w-full px-2.5 py-1.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+      `;
+      wrapper.querySelector('[data-cb-label]').value = label;
+      wrapper.querySelector('[data-cb-text]').value = text;
+      list.appendChild(wrapper);
+      syncCopyBlocksEmptyHint();
+      if (focusLabel) wrapper.querySelector('[data-cb-label]').focus();
+    }
+
+    function openTaskModal(task = null) {
+      document.getElementById('task-modal-title').textContent = task ? 'Edit Task' : 'Add Task';
+      document.getElementById('tf-id').value = task ? task.id : '';
+      document.getElementById('tf-title').value = task ? task.title : '';
+      document.getElementById('tf-lane').value = task ? task.lane : 'quick_win';
+      document.getElementById('tf-urgency').value = task ? task.urgency : 'soon';
+      document.getElementById('tf-track').value = task ? (task.track || '') : '';
+      document.getElementById('tf-estimate').value = task ? (task.estimate || '') : '';
+      document.getElementById('tf-timeframe').value = task ? (task.timeframe || '') : '';
+
+      const ctx = task?.context || {};
+      document.getElementById('tf-summary').value = ctx.summary || '';
+      document.getElementById('tf-details').value = (ctx.details || []).map(d => d.label ? `${d.label}: ${d.value}` : d.value).join('\n');
+      document.getElementById('tf-bullets').value = (ctx.bullets || []).join('\n');
+
+      const cbList = document.getElementById('tf-copyblocks-list');
+      cbList.innerHTML = '';
+      (ctx.copyBlocks || []).forEach(cb => appendCopyBlockEditorRow(cb.label, cb.text, false));
+      syncCopyBlocksEmptyHint();
+
+      document.getElementById('tf-microsteps').value = (task?.microsteps || []).map(s => s.text).join('\n');
+      openModal('task-modal');
+      setTimeout(() => document.getElementById('tf-title').focus(), 20);
+    }
+
+    function syncProviderFieldsVisibility(provider) {
+      document.getElementById('gemini-config-fields').classList.toggle('hidden', provider !== 'gemini');
+      document.getElementById('openrouter-config-fields').classList.toggle('hidden', provider !== 'openrouter');
+    }
+
+    function openSettingsModal() {
+      const provider = settings.aiProvider || 'gemini';
+      document.querySelectorAll('input[name="ai-provider"]').forEach(r => { r.checked = r.value === provider; });
+      syncProviderFieldsVisibility(provider);
+
+      document.getElementById('set-gemini-key').value = settings.geminiApiKey || '';
+      document.getElementById('set-gemini-model').value = settings.geminiModel || 'gemini-2.5-flash';
+      document.getElementById('set-or-key').value = settings.openrouterApiKey || '';
+      document.getElementById('set-or-model').value = settings.openrouterModel || 'google/gemini-2.5-flash';
+      document.getElementById('set-gh-token').value = settings.githubToken || '';
+      document.getElementById('set-gist-id').value = settings.gistId || '';
+      document.getElementById('set-autosync').checked = Boolean(settings.autoSync);
+      document.getElementById('sync-feedback-box').classList.add('hidden');
+      document.getElementById('clear-confirm-box').classList.add('hidden');
+      openModal('settings-modal');
+    }
+
+    function resetAllFilters() {
+      ui.urgencyFilter = 'all';
+      ui.trackFilter = 'all';
+      ui.timeframeFilter = 'all';
+      render();
+    }
+
+    /* -------------------- Event Wiring -------------------- */
+    // Escape key closes open modal or cancels pending inline delete/clear confirm
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const openModals = getOpenModalIds();
+      if (openModals.length > 0) {
+        e.preventDefault();
+        closeModal(openModals[openModals.length - 1]);
+        return;
+      }
+      if (ui.deleteConfirmId) {
+        ui.deleteConfirmId = null;
+        render();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const closeBtn = e.target.closest('[data-close-modal]');
+      if (closeBtn) {
+        closeModal(closeBtn.dataset.closeModal);
+        return;
+      }
+      if (e.target.classList.contains('fixed') && e.target.id.endsWith('-modal')) {
+        closeModal(e.target.id);
+      }
+      if (e.target.id === 'confirm-force-pull-btn') {
+        pullFromGist(false, true);
+      }
+    });
+
+    document.getElementById('add-copyblock-row-btn').addEventListener('click', () => {
+      appendCopyBlockEditorRow('', '', true);
+    });
+
+    document.getElementById('tf-copyblocks-list').addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('[data-remove-cb]');
+      if (!rmBtn) return;
+      const row = rmBtn.closest('.copyblock-editor-row');
+      if (row) {
+        row.remove();
+        syncCopyBlocksEmptyHint();
+      }
+    });
+
+    document.getElementById('view-board-btn').addEventListener('click', () => { ui.view = 'board'; render(); });
+    document.getElementById('view-list-btn').addEventListener('click', () => { ui.view = 'list'; render(); });
+    document.getElementById('open-new-task-btn').addEventListener('click', () => openTaskModal(null));
+    document.getElementById('open-import-btn').addEventListener('click', () => {
+      document.getElementById('import-error-msg').classList.add('hidden');
+      openModal('import-modal');
+      setTimeout(() => document.getElementById('ai-pack-input').focus(), 20);
+    });
+    document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
+
+    document.getElementById('urgency-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-urgency]');
+      if (!btn) return;
+      ui.urgencyFilter = btn.dataset.urgency;
+      render();
+    });
+
+    document.getElementById('track-filter').addEventListener('change', (e) => { ui.trackFilter = e.target.value; render(); });
+    document.getElementById('timeframe-filter').addEventListener('change', (e) => { ui.timeframeFilter = e.target.value; render(); });
+    document.getElementById('sort-order').addEventListener('change', (e) => { ui.sortOrder = e.target.value; render(); });
+    document.getElementById('reset-filters-btn').addEventListener('click', resetAllFilters);
+    document.getElementById('toggle-show-completed').addEventListener('change', (e) => { ui.showCompleted = e.target.checked; render(); });
+
+    // Conflict resolution banner actions
+    document.getElementById('conflict-keep-local-btn').addEventListener('click', () => {
+      hideConflictBanner();
+      pushToGist(false);
+    });
+    document.getElementById('conflict-use-remote-btn').addEventListener('click', () => {
+      if (pendingConflictRemote) {
+        adoptRemoteState(pendingConflictRemote);
+        showToast('Adopted Gist version');
+      }
+    });
+    document.getElementById('conflict-merge-btn').addEventListener('click', () => {
+      if (pendingConflictRemote) {
+        const merged = smartMergeTaskLists(pendingConflictRemote.tasks, tasks);
+        tasks = merged.tasks;
+        hideConflictBanner();
+        saveTasks(true);
+        render();
+        pushToGist(true);
+        showToast('Merged local & Gist tasks');
+      }
+    });
+
+    // Provider radio toggle
+    document.querySelectorAll('input[name="ai-provider"]').forEach(r => {
+      r.addEventListener('change', (e) => syncProviderFieldsVisibility(e.target.value));
+    });
+
+    // Board root event delegation (empty state + cards)
+    const boardRoot = document.getElementById('board-root');
+
+    boardRoot.addEventListener('click', (e) => {
+      // Allow clicking links inside context without triggering other card actions
+      if (e.target.closest('a[href]')) return;
+
+      const emptyBtn = e.target.closest('[data-empty-action]');
+      if (emptyBtn) {
+        const act = emptyBtn.dataset.emptyAction;
+        if (act === 'import') {
+          document.getElementById('import-error-msg').classList.add('hidden');
+          openModal('import-modal');
+          setTimeout(() => document.getElementById('ai-pack-input').focus(), 20);
+        } else if (act === 'new') openTaskModal(null);
+        else if (act === 'settings') openSettingsModal();
+        else if (act === 'reset-filters') resetAllFilters();
+        else if (act === 'show-completed') { ui.showCompleted = true; render(); }
+        return;
+      }
+
+      const copyBtn = e.target.closest('.copy-block-btn');
+      if (copyBtn) {
+        const txt = copyRegistry.get(copyBtn.dataset.copyKey);
+        if (txt !== undefined) copyText(txt, copyBtn);
+        return;
+      }
+
+      const card = e.target.closest('article[data-task-id]');
+      if (!card) return;
+      const taskId = card.dataset.taskId;
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
+
+      if (action === 'toggle-done') {
+        task.done = !task.done;
+        saveTasks(true);
+        render();
+      } else if (action === 'toggle-drawer') {
+        ui.expanded[taskId] = !ui.expanded[taskId];
+        render();
+      } else if (action === 'toggle-step') {
+        const idx = Number(actionEl.dataset.stepIdx);
+        if (task.microsteps && task.microsteps[idx]) {
+          task.microsteps[idx].done = !task.microsteps[idx].done;
+          saveTasks(true);
+          render();
+        }
+      } else if (action === 'delete-step') {
+        const idx = Number(actionEl.dataset.stepIdx);
+        if (task.microsteps) {
+          task.microsteps.splice(idx, 1);
+          saveTasks(true);
+          render();
+        }
+      } else if (action === 'chunk-smaller') {
+        chunkTaskSmaller(taskId);
+      } else if (action === 'edit-task') {
+        openTaskModal(task);
+      } else if (action === 'ask-delete') {
+        ui.deleteConfirmId = taskId;
+        render();
+      } else if (action === 'cancel-delete') {
+        ui.deleteConfirmId = null;
+        render();
+      } else if (action === 'confirm-delete') {
+        tasks = tasks.filter(t => t.id !== taskId);
+        delete ui.expanded[taskId];
+        delete ui.stepDrafts[taskId];
+        ui.deleteConfirmId = null;
+        saveTasks(true);
+        render();
+        showToast('Task deleted');
+      }
+    });
+
+    boardRoot.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-action="move-lane"]');
+      if (!sel) return;
+      const card = sel.closest('article[data-task-id]');
+      const task = tasks.find(t => t.id === card?.dataset.taskId);
+      if (task) {
+        task.lane = sel.value;
+        saveTasks(true);
+        render();
+        const laneObj = LANES.find(l => l.id === sel.value);
+        showToast(`Moved to ${laneObj ? laneObj.label : sel.value}`);
+      }
+    });
+
+    boardRoot.addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-action="add-step-form"]');
+      if (!form) return;
+      e.preventDefault();
+      const input = form.querySelector('input');
+      const text = input.value.trim();
+      if (!text) return;
+      const card = form.closest('article[data-task-id]');
+      const taskId = card?.dataset.taskId;
+      const task = tasks.find(t => t.id === taskId);
+      if (task) {
+        task.microsteps = task.microsteps || [];
+        task.microsteps.push({ text, done: false });
+        input.value = '';
+        delete ui.stepDrafts[taskId];
+        saveTasks(true);
+        render(taskId); // keep focus in input for effortless rapid entry
+      }
+    });
+
+    boardRoot.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const drawerToggle = e.target.closest('div[role="button"][data-action="toggle-drawer"]');
+      if (!drawerToggle) return;
+      e.preventDefault();
+      const card = drawerToggle.closest('article[data-task-id]');
+      if (card) {
+        const taskId = card.dataset.taskId;
+        ui.expanded[taskId] = !ui.expanded[taskId];
+        render();
+      }
+    });
+
+    // Header-only Drag Activation (keeps all text inside drawers 100% mouse-selectable!)
+    let draggedTaskId = null;
+
+    boardRoot.addEventListener('mousedown', (e) => {
+      const card = e.target.closest('article[data-task-id]');
+      if (!card) return;
+      const inHeader = Boolean(e.target.closest('[data-card-header]'));
+      const onControl = Boolean(e.target.closest('button, input, textarea, select, a'));
+      if (inHeader && !onControl) {
+        card.setAttribute('draggable', 'true');
+      } else {
+        card.removeAttribute('draggable');
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!draggedTaskId) {
+        document.querySelectorAll('article[draggable="true"]').forEach(c => c.removeAttribute('draggable'));
+      }
+    });
+
+    function clearDropIndicators() {
+      document.querySelectorAll('.lane-dropzone').forEach(z => z.classList.remove('drag-over'));
+      document.querySelectorAll('.task-card').forEach(c => {
+        c.classList.remove('drop-before', 'drop-after');
+      });
+    }
+
+    boardRoot.addEventListener('dragstart', (e) => {
+      const card = e.target.closest('article[data-task-id]');
+      if (!card) return;
+      draggedTaskId = card.dataset.taskId;
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', draggedTaskId);
+    });
+
+    boardRoot.addEventListener('dragend', (e) => {
+      const card = e.target.closest('article[data-task-id]');
+      if (card) {
+        card.classList.remove('dragging');
+        card.removeAttribute('draggable');
+      }
+      clearDropIndicators();
+      draggedTaskId = null;
+    });
+
+    boardRoot.addEventListener('dragover', (e) => {
+      const zone = e.target.closest('.lane-dropzone');
+      if (!zone) return;
+      e.preventDefault();
+      clearDropIndicators();
+      zone.classList.add('drag-over');
+
+      const overCard = e.target.closest('article[data-task-id]');
+      if (overCard && overCard.dataset.taskId !== draggedTaskId && ui.sortOrder === 'manual') {
+        const rect = overCard.getBoundingClientRect();
+        const before = e.clientY < rect.top + rect.height / 2;
+        overCard.classList.add(before ? 'drop-before' : 'drop-after');
+      }
+    });
+
+    boardRoot.addEventListener('dragleave', (e) => {
+      const zone = e.target.closest('.lane-dropzone');
+      if (zone && !zone.contains(e.relatedTarget)) {
+        zone.classList.remove('drag-over');
+      }
+    });
+
+    boardRoot.addEventListener('drop', (e) => {
+      const zone = e.target.closest('.lane-dropzone');
+      if (!zone) return;
+      e.preventDefault();
+
+      const overCard = e.target.closest('article[data-task-id]');
+      const insertBefore = overCard
+        ? e.clientY < overCard.getBoundingClientRect().top + overCard.getBoundingClientRect().height / 2
+        : false;
+      const overTaskId = overCard?.dataset.taskId || null;
+
+      clearDropIndicators();
+
+      const taskId = draggedTaskId || e.dataTransfer.getData('text/plain');
+      const srcIdx = tasks.findIndex(t => t.id === taskId);
+      const targetLane = zone.dataset.lane;
+      if (srcIdx === -1 || !targetLane) return;
+
+      const task = tasks[srcIdx];
+      const laneChanged = task.lane !== targetLane;
+      task.lane = targetLane;
+
+      let reordered = false;
+      if (overTaskId && overTaskId !== taskId && ui.sortOrder === 'manual') {
+        tasks.splice(srcIdx, 1);
+        const destIdx = tasks.findIndex(t => t.id === overTaskId);
+        if (destIdx !== -1) {
+          tasks.splice(insertBefore ? destIdx : destIdx + 1, 0, task);
+          reordered = true;
+        } else {
+          tasks.push(task);
+        }
+      }
+
+      if (laneChanged || reordered) {
+        saveTasks(true);
+        render();
+        if (laneChanged) {
+          const laneObj = LANES.find(l => l.id === targetLane);
+          showToast(`Moved to ${laneObj ? laneObj.label : targetLane}`);
+        }
+      }
+    });
+
+    // Save Add / Edit Task Form
+    document.getElementById('task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('tf-id').value;
+      const title = document.getElementById('tf-title').value.trim();
+      if (!title) return;
+
+      const details = document.getElementById('tf-details').value
+        .split('\n').map(line => line.trim()).filter(Boolean)
+        .map(line => {
+          const idx = line.indexOf(':');
+          return idx > -1
+            ? { label: line.slice(0, idx).trim(), value: line.slice(idx + 1).trim() }
+            : { label: 'Info', value: line };
+        });
+
+      const bullets = document.getElementById('tf-bullets').value
+        .split('\n').map(l => l.trim()).filter(Boolean);
+
+      const copyBlocks = Array.from(document.querySelectorAll('#tf-copyblocks-list .copyblock-editor-row'))
+        .map(row => ({
+          label: row.querySelector('[data-cb-label]').value.trim() || 'Copyable Draft',
+          text: row.querySelector('[data-cb-text]').value.trim()
+        }))
+        .filter(cb => cb.text);
+
+      const rawSteps = document.getElementById('tf-microsteps').value
+        .split('\n').map(l => l.trim()).filter(Boolean);
+
+      const payload = {
+        id: id || uid('task'),
+        title,
+        lane: document.getElementById('tf-lane').value,
+        urgency: document.getElementById('tf-urgency').value,
+        track: document.getElementById('tf-track').value.trim() || 'General',
+        estimate: document.getElementById('tf-estimate').value.trim(),
+        timeframe: document.getElementById('tf-timeframe').value.trim(),
+        done: false,
+        context: {
+          summary: document.getElementById('tf-summary').value.trim(),
+          details,
+          bullets,
+          copyBlocks
+        }
+      };
+
+      if (id) {
+        const existing = tasks.find(t => t.id === id);
+        if (existing) {
+          const prevSteps = existing.microsteps || [];
+          const prevDoneByText = new Map(prevSteps.map(s => [s.text.toLowerCase().trim(), s.done]));
+          payload.done = existing.done;
+          payload.microsteps = rawSteps.map((text, idx) => {
+            const norm = text.toLowerCase().trim();
+            if (prevDoneByText.has(norm)) return { text, done: Boolean(prevDoneByText.get(norm)) };
+            // If step count is unchanged and user edited a typo in-place, keep that row's done status
+            if (rawSteps.length === prevSteps.length && prevSteps[idx]) {
+              return { text, done: Boolean(prevSteps[idx].done) };
+            }
+            return { text, done: false };
+          });
+          Object.assign(existing, payload);
+        }
+      } else {
+        payload.microsteps = rawSteps.map(text => ({ text, done: false }));
+        tasks.unshift(payload);
+      }
+
+      saveTasks(true);
+      closeModal('task-modal');
+      render();
+      showToast(id ? 'Task updated' : 'Task added');
+    });
+
+    // Import AI Pack: Load .json file helper
+    document.getElementById('import-file-input').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('ai-pack-input').value = String(reader.result || '');
+        document.getElementById('import-error-msg').classList.add('hidden');
+        showToast(`Loaded ${file.name} — click Import Tasks to apply`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Import AI Pack: Copy Schema Prompt (zero personal data)
+    document.getElementById('copy-schema-btn').addEventListener('click', (e) => {
+      const prompt = `Export a JSON array of tasks for my Life-Ops Board following this exact schema.
+FIXED ENUMS (must match exactly):
+- "lane": "quick_win" | "medium" | "scary" | "bandwidth"
+- "urgency": "urgent" | "soon" | "flexible"
+
+FLEXIBLE FIELDS (free-form strings/arrays):
+- "id": stable kebab-case slug (used to refresh existing cards on future imports without losing checkmarks)
+- "track": mirror existing track names from our tracker as a general rule, or create a clear custom track name when warranted
+- "timeframe": short human label (e.g., "Today", "This Week", "Before Jan 15", "Upcoming")
+- "estimate": human duration (e.g., "5 min", "30 min", "2 hrs")
+- "microsteps": 2–5 concrete, low-friction physical starter steps
+- "context": execution drawer containing everything needed in one place ("summary", "details" key-value pairs, "bullets" questions/reminders, and "copyBlocks" ready-to-copy drafts + translations)
+
+JSON Schema:
+[
+  {
+    "id": "stable-kebab-slug",
+    "title": "Concrete, actionable task title",
+    "lane": "quick_win | medium | scary | bandwidth",
+    "urgency": "urgent | soon | flexible",
+    "timeframe": "This Week",
+    "track": "Track Name",
+    "estimate": "15 min",
+    "done": false,
+    "microsteps": [
+      { "text": "Tiny concrete starter step", "done": false }
+    ],
+    "context": {
+      "summary": "Why this matters + key constraints/gotchas",
+      "details": [
+        { "label": "Contact / Portal", "value": "..." }
+      ],
+      "bullets": [
+        "Specific question to ask or item to verify"
+      ],
+      "copyBlocks": [
+        { "label": "Ready-to-Copy Draft", "text": "..." }
+      ]
+    }
+  }
+]
+Output ONLY valid JSON.`;
+      copyText(prompt, e.target);
+    });
+
+    document.getElementById('run-import-btn').addEventListener('click', () => {
+      const errBox = document.getElementById('import-error-msg');
+      errBox.classList.add('hidden');
+      try {
+        const raw = document.getElementById('ai-pack-input').value.trim();
+        if (!raw) throw new Error('Paste a JSON payload or load a .json file first.');
+        const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = JSON.parse(cleaned);
+        const arr = Array.isArray(parsed) ? parsed : parsed?.tasks;
+        if (!Array.isArray(arr)) throw new Error('Expected a JSON array [...] or { "tasks": [...] }');
+
+        const mode = document.querySelector('input[name="import-mode"]:checked')?.value || 'merge_update';
+        const normalized = arr.filter(x => x && x.title).map(normalizeTask);
+
+        let toastMsg = '';
+        if (mode === 'replace') {
+          tasks = ensureUniqueIds(normalized);
+          toastMsg = `Replaced board with ${tasks.length} task${tasks.length === 1 ? '' : 's'}`;
+        } else if (mode === 'merge_skip') {
+          const existingIds = new Set(tasks.map(t => t.id));
+          const existingTitles = new Set(tasks.map(t => t.title.toLowerCase().trim()));
+          const toAdd = normalized.filter(t =>
+            !existingIds.has(t.id) && !existingTitles.has(t.title.toLowerCase().trim())
+          );
+          const skipped = normalized.length - toAdd.length;
+          tasks = ensureUniqueIds([...toAdd, ...tasks]);
+          toastMsg = `Added ${toAdd.length} new task${toAdd.length === 1 ? '' : 's'}${skipped ? ` (${skipped} duplicate${skipped === 1 ? '' : 's'} skipped)` : ''}`;
+        } else {
+          const merged = smartMergeTaskLists(tasks, normalized);
+          tasks = merged.tasks;
+          const parts = [];
+          if (merged.added) parts.push(`${merged.added} new`);
+          if (merged.updated) parts.push(`${merged.updated} updated`);
+          if (!parts.length) {
+            toastMsg = `All ${merged.unchanged} task${merged.unchanged === 1 ? '' : 's'} already up to date`;
+          } else {
+            toastMsg = `Imported: ${parts.join(', ')}${merged.unchanged ? ` (${merged.unchanged} unchanged)` : ''}`;
+          }
+        }
+
+        saveTasks(true);
+        document.getElementById('ai-pack-input').value = '';
+        closeModal('import-modal');
+        render();
+        showToast(toastMsg);
+      } catch (err) {
+        errBox.textContent = `Could not parse JSON: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    // Settings Save & Sync Actions
+    function captureSettingsFromForm() {
+      settings.aiProvider = document.querySelector('input[name="ai-provider"]:checked')?.value || 'gemini';
+      settings.geminiApiKey = document.getElementById('set-gemini-key').value.trim();
+      settings.geminiModel = document.getElementById('set-gemini-model').value.trim() || 'gemini-2.5-flash';
+      settings.openrouterApiKey = document.getElementById('set-or-key').value.trim();
+      settings.openrouterModel = document.getElementById('set-or-model').value.trim() || 'google/gemini-2.5-flash';
+      settings.githubToken = document.getElementById('set-gh-token').value.trim();
+      settings.gistId = document.getElementById('set-gist-id').value.trim();
+      settings.autoSync = document.getElementById('set-autosync').checked;
+      saveSettings();
+    }
+
+    document.getElementById('save-settings-btn').addEventListener('click', () => {
+      captureSettingsFromForm();
+      closeModal('settings-modal');
+      showToast('Settings saved locally');
+    });
+
+    document.getElementById('create-gist-btn').addEventListener('click', createPrivateGist);
+    document.getElementById('gist-push-btn').addEventListener('click', () => { captureSettingsFromForm(); pushToGist(false); });
+    document.getElementById('gist-pull-btn').addEventListener('click', () => { captureSettingsFromForm(); pullFromGist(false, false); });
+
+    // Export JSON (tasks + timestamp ONLY — never settings/keys)
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const exportPayload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        tasks
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `life-ops-tasks-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded tasks JSON');
+    });
+
+    document.getElementById('copy-board-json-btn').addEventListener('click', (e) => {
+      copyText(JSON.stringify(tasks, null, 2), e.target);
+    });
+
+    // Clear Board (inline confirm)
+    document.getElementById('ask-clear-board-btn').addEventListener('click', () => {
+      document.getElementById('clear-confirm-box').classList.remove('hidden');
+    });
+    document.getElementById('cancel-clear-btn').addEventListener('click', () => {
+      document.getElementById('clear-confirm-box').classList.add('hidden');
+    });
+    document.getElementById('confirm-clear-btn').addEventListener('click', () => {
+      tasks = [];
+      ui.expanded = {};
+      ui.stepDrafts = {};
+      saveTasks(true);
+      document.getElementById('clear-confirm-box').classList.add('hidden');
+      closeModal('settings-modal');
+      render();
+      showToast('Board cleared');
+    });
+
+    /* -------------------- Init -------------------- */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocal();
+      render();
+      reconcileGistOnStartup();
+    });
+  </script>
+</body>
+</html>
