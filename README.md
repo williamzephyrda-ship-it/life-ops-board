@@ -11,11 +11,6 @@ A calm, friction-aware, single-file HTML/JS Kanban and execution-drawer board de
 - **Private GitHub Gist Sync**: Syncs `life-ops-board-data.json` (tasks + timestamp only) across devices with unsynced-edit tracking and non-destructive divergence resolution so offline edits are never silently overwritten.
 - **Strict Local-Only Secrets**: API keys and GitHub tokens live strictly in browser `localStorage` (`lifeops_settings_v2`) and are excluded from Gist uploads and JSON exports.
 
-## Hosting on GitHub Pages
-
-1. Push `index.html`, `SCHEMA.md`, `README.md`, and `.gitignore` to a GitHub repository.
-2. In GitHub, open **Settings → Pages** and deploy from the `main` branch (`/ (root)`).
-3. Open your live site and configure optional API keys or Private Gist sync under **Sync & Settings**.
 
 > **Security Tip:** On `username.github.io`, all project sites under that account share the same browser `localStorage` origin. Use a **spending-capped OpenRouter key** (or free-tier Gemini key) and scope your GitHub Personal Access Token strictly to **Gists** (Fine-grained PAT with *Account permissions → Gists: Read and write*, or Classic PAT with only the `gist` scope).
 
