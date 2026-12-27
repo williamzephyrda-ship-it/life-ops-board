@@ -163,7 +163,7 @@
             <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">Urgency:</span>
           </div>
 
-          <!-- Track Filter (Dynamic) -->
+          <!-- Track Filter (Active-Aware) -->
           <div class="flex items-center gap-1.5 ml-1">
             <label for="track-filter" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Track:</label>
             <select id="track-filter" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
@@ -171,7 +171,7 @@
             </select>
           </div>
 
-          <!-- Timeframe Filter (Dynamic) -->
+          <!-- Timeframe Filter (Canonical Buckets, Active-Aware) -->
           <div class="flex items-center gap-1.5">
             <label for="timeframe-filter" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Timeframe:</label>
             <select id="timeframe-filter" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
@@ -185,6 +185,7 @@
             <select id="sort-order" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
               <option value="manual">Manual Order</option>
               <option value="urgency">Urgency First</option>
+              <option value="timeframe">Due / Timeframe</option>
             </select>
           </div>
 
@@ -194,11 +195,14 @@
           </button>
         </div>
 
-        <!-- Hide/Show Completed Toggle -->
-        <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer select-none">
-          <input id="toggle-show-completed" type="checkbox" class="rounded border-hairline text-sage focus:ring-sage/30" />
-          <span>Show Completed (<span id="completed-inline-count">0</span>)</span>
-        </label>
+        <!-- Hide/Show Completed Toggle & Quick Clear -->
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer select-none">
+            <input id="toggle-show-completed" type="checkbox" class="rounded border-hairline text-sage focus:ring-sage/30" />
+            <span>Show Completed (<span id="completed-inline-count">0</span>)</span>
+          </label>
+          <div id="header-clear-completed-slot" class="flex items-center gap-1.5"></div>
+        </div>
       </div>
 
     </div>
@@ -250,12 +254,12 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="tf-lane" class="block text-xs font-medium text-ink-muted mb-1">Discomfort / Energy Lane</label>
+            <label for="tf-lane" class="block text-xs font-medium text-ink-muted mb-1">Friction / Status Lane</label>
             <select id="tf-lane" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
               <option value="quick_win">Quick Win (Low friction)</option>
               <option value="medium">Medium Discomfort</option>
               <option value="scary">Scary / High Dread</option>
-              <option value="bandwidth">When Bandwidth</option>
+              <option value="parked">Parked / Waiting (Blocked or deferred)</option>
             </select>
           </div>
           <div>
@@ -268,7 +272,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="tf-track" class="block text-xs font-medium text-ink-muted mb-1">Track</label>
             <input id="tf-track" type="text" list="track-suggestions" placeholder="Any custom track" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
@@ -278,15 +282,28 @@
             <label for="tf-estimate" class="block text-xs font-medium text-ink-muted mb-1">Time Estimate</label>
             <input id="tf-estimate" type="text" placeholder="e.g., 15 min, 2 hrs" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
           </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="tf-timeframe" class="block text-xs font-medium text-ink-muted mb-1">Timeframe</label>
-            <input id="tf-timeframe" type="text" list="timeframe-suggestions" placeholder="e.g., This Week" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
-            <datalist id="timeframe-suggestions">
-              <option value="Today"></option>
-              <option value="This Week"></option>
-              <option value="This Month"></option>
-              <option value="Upcoming"></option>
-            </datalist>
+            <label for="tf-timeframe" class="block text-xs font-medium text-ink-muted mb-1">Timeframe Bucket</label>
+            <select id="tf-timeframe" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
+              <option value="">Unscheduled</option>
+              <option value="today">Today</option>
+              <option value="this_week">This Week</option>
+              <option value="next_week">Next Week</option>
+              <option value="later">Later</option>
+              <option value="waiting">Waiting / Triggered</option>
+            </select>
+            <p id="tf-timeframe-auto-hint" class="hidden text-[11px] text-sage mt-1"></p>
+          </div>
+          <div>
+            <label for="tf-duedate" class="block text-xs font-medium text-ink-muted mb-1">Due Date (auto-rolls)</label>
+            <input id="tf-duedate" type="date" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+          </div>
+          <div>
+            <label for="tf-schedulenote" class="block text-xs font-medium text-ink-muted mb-1">Schedule / Trigger Note</label>
+            <input id="tf-schedulenote" type="text" placeholder="e.g., Once Apostille arrives" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
           </div>
         </div>
 
@@ -346,20 +363,28 @@
           Paste a JSON array of tasks (or <code class="px-1 py-0.5 bg-canvas rounded text-ink">{ "tasks": [...] }</code>) exported from your AI chat, or load a saved <code class="px-1 py-0.5 bg-canvas rounded text-ink">.json</code> backup file.
         </p>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <label for="ai-pack-input" class="text-xs font-medium text-ink-muted">JSON Payload</label>
-          <div class="flex items-center gap-3">
-            <label class="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer underline-offset-2 hover:underline">
-              <span>Load .json File</span>
-              <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-            <button id="copy-schema-btn" type="button" class="text-xs font-medium text-sage hover:underline">
+        <div class="p-3 bg-sage-soft/60 border border-sage-border rounded-xl space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-medium text-sage">AI Prompt Helper (auto-includes today's date &amp; active Tracks)</span>
+            <button id="copy-schema-btn" type="button" class="px-2.5 py-1 text-xs font-medium text-white bg-sage hover:bg-[#25664a] rounded-lg transition">
               Copy JSON Schema Prompt
             </button>
           </div>
+          <label class="inline-flex items-center gap-2 text-[11px] text-ink-muted cursor-pointer select-none">
+            <input id="schema-include-active-tasks" type="checkbox" class="rounded border-hairline text-sage focus:ring-sage/30" />
+            <span>Also include active task IDs &amp; titles so the AI avoids duplicates or updates existing cards</span>
+          </label>
         </div>
 
-        <textarea id="ai-pack-input" rows="8" placeholder='[{"id": "follow-up-email", "title": "Send follow-up inquiry", "lane": "quick_win", "urgency": "soon", "timeframe": "This Week", "track": "Administration", "estimate": "10 min", "done": false, "microsteps": [], "context": {"summary": ""}}]' class="w-full px-3.5 py-2.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="ai-pack-input" class="text-xs font-medium text-ink-muted">JSON Payload</label>
+          <label class="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer underline-offset-2 hover:underline">
+            <span>Load .json File</span>
+            <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <textarea id="ai-pack-input" rows="8" placeholder='[{"id": "follow-up-email", "title": "Send follow-up inquiry", "lane": "quick_win", "urgency": "soon", "timeframe": "this_week", "dueDate": "2027-01-10", "scheduleNote": "", "track": "Administration", "estimate": "10 min", "done": false, "microsteps": [], "context": {"summary": ""}}]' class="w-full px-3.5 py-2.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
 
         <!-- Import Modes -->
         <div class="space-y-2 text-xs text-ink bg-canvas/60 border border-hairline rounded-xl p-3">
@@ -488,9 +513,18 @@
           <div id="sync-feedback-box" class="hidden text-xs rounded-xl px-3 py-2 border"></div>
         </section>
 
-        <!-- Section 3: Backup & Clear -->
+        <!-- Section 3: Manage / Merge Tracks -->
+        <section class="space-y-2.5 pt-4 border-t border-hairline">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-ink">3. Manage &amp; Merge Tracks</h3>
+            <span class="text-[11px] text-ink-subtle">Rename into an existing name to merge</span>
+          </div>
+          <div id="track-manager-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+        </section>
+
+        <!-- Section 4: Backup & Clear -->
         <section class="space-y-3 pt-4 border-t border-hairline">
-          <h3 class="text-sm font-semibold text-ink">3. Export &amp; Board Data</h3>
+          <h3 class="text-sm font-semibold text-ink">4. Export &amp; Board Cleanup</h3>
           <div class="flex flex-wrap items-center gap-2">
             <button id="export-json-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-canvas border border-hairline hover:bg-[#EAECF0] rounded-lg transition">
               Download Tasks (.json)
@@ -498,15 +532,26 @@
             <button id="copy-board-json-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-ink bg-surface border border-hairline hover:bg-canvas rounded-lg transition">
               Copy Tasks JSON
             </button>
+            <button id="ask-clear-completed-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-amberwarm bg-amberwarm-soft border border-amberwarm-border hover:bg-[#fcecd6] rounded-lg transition">
+              Clear Completed (<span id="settings-completed-count">0</span>)
+            </button>
             <button id="ask-clear-board-btn" type="button" class="px-3 py-1.5 text-xs font-medium text-terracotta bg-terracotta-soft border border-terracotta-border hover:bg-[#fae2e0] rounded-lg transition">
               Clear All Tasks
             </button>
           </div>
+          <div id="clear-completed-confirm-box" class="hidden flex flex-wrap items-center justify-between gap-2 p-3 bg-amberwarm-soft border border-amberwarm-border rounded-xl text-xs text-amberwarm">
+            <span>Remove all <strong id="clear-completed-confirm-count">0</strong> completed tasks?</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="cancel-clear-completed-btn" type="button" class="px-2.5 py-1 bg-surface text-ink rounded-lg border border-hairline">Cancel</button>
+              <button id="export-and-clear-completed-btn" type="button" class="px-2.5 py-1 bg-surface text-amberwarm border border-amberwarm-border rounded-lg font-medium">Export &amp; Clear</button>
+              <button id="confirm-clear-completed-btn" type="button" class="px-2.5 py-1 bg-amberwarm text-white rounded-lg font-medium">Yes, Clear Done</button>
+            </div>
+          </div>
           <div id="clear-confirm-box" class="hidden flex items-center justify-between gap-2 p-3 bg-terracotta-soft border border-terracotta-border rounded-xl text-xs text-terracotta">
-            <span>Remove all tasks from this board?</span>
+            <span>Remove all tasks (active + completed) from this board?</span>
             <div class="flex gap-1.5">
               <button id="cancel-clear-btn" type="button" class="px-2.5 py-1 bg-surface text-ink rounded-lg border border-hairline">Cancel</button>
-              <button id="confirm-clear-btn" type="button" class="px-2.5 py-1 bg-terracotta text-white rounded-lg font-medium">Yes, Clear</button>
+              <button id="confirm-clear-btn" type="button" class="px-2.5 py-1 bg-terracotta text-white rounded-lg font-medium">Yes, Clear All</button>
             </div>
           </div>
         </section>
@@ -528,6 +573,7 @@
     /* =========================================================================
      * Life-Ops Board — Privacy-First, Blank-Slate Single-File App
      * Zero hardcoded personal data. Secrets stay strictly in localStorage.
+     * Storage keys & Gist filename preserved for seamless upgrades.
      * ========================================================================= */
 
     const TASKS_STORAGE_KEY = 'lifeops_tasks_v2';
@@ -537,9 +583,9 @@
 
     const LANES = [
       { id: 'quick_win', label: 'Quick Win', subtitle: 'Low friction / easy start', dot: 'bg-sage', headerBg: 'bg-sage-soft/80 border-sage-border', titleColor: 'text-sage' },
-      { id: 'medium', label: 'Medium Discomfort', subtitle: 'Mild resistance', dot: 'bg-amberwarm', headerBg: 'bg-amberwarm-soft/80 border-amberwarm-border', titleColor: 'text-amberwarm' },
+      { id: 'medium', label: 'Medium Discomfort', subtitle: 'Mild resistance / focused effort', dot: 'bg-amberwarm', headerBg: 'bg-amberwarm-soft/80 border-amberwarm-border', titleColor: 'text-amberwarm' },
       { id: 'scary', label: 'Scary / High Dread', subtitle: 'Intimidating / high friction', dot: 'bg-terracotta', headerBg: 'bg-terracotta-soft/80 border-terracotta-border', titleColor: 'text-terracotta' },
-      { id: 'bandwidth', label: 'When Bandwidth', subtitle: 'Lower urgency / strategic', dot: 'bg-slatecalm', headerBg: 'bg-slatecalm-soft/80 border-slatecalm-border', titleColor: 'text-slatecalm' }
+      { id: 'parked', label: 'Parked / Waiting', subtitle: 'Blocked or deferred for later', dot: 'bg-slatecalm', headerBg: 'bg-slatecalm-soft/80 border-slatecalm-border', titleColor: 'text-slatecalm' }
     ];
 
     const URGENCIES = [
@@ -550,6 +596,18 @@
     ];
 
     const URGENCY_RANK = { urgent: 0, soon: 1, flexible: 2 };
+
+    // Canonical Timeframe Buckets (in chronological order)
+    const TIMEFRAME_BUCKETS = [
+      { id: 'overdue', label: 'Overdue' },
+      { id: 'today', label: 'Today' },
+      { id: 'this_week', label: 'This Week' },
+      { id: 'next_week', label: 'Next Week' },
+      { id: 'later', label: 'Later' },
+      { id: 'waiting', label: 'Waiting / Triggered' }
+    ];
+    const VALID_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week', 'later', 'waiting']);
+    const TIMEFRAME_RANK = { overdue: 0, today: 1, this_week: 2, next_week: 3, later: 4, waiting: 5, '': 6 };
 
     // Curated soft palettes for deterministic custom track auto-coloring
     const TRACK_PALETTES = [
@@ -589,8 +647,10 @@
       urgencyFilter: 'all',
       trackFilter: 'all',
       timeframeFilter: 'all',
-      sortOrder: 'manual', // 'manual' | 'urgency'
+      sortOrder: 'manual', // 'manual' | 'urgency' | 'timeframe'
       showCompleted: false,
+      clearCompletedConfirm: false,
+      editingTrackName: null,
       expanded: {},
       chunkingId: null,
       deleteConfirmId: null,
@@ -603,7 +663,7 @@
     let autoSyncTimer = null;
     let toastTimer = null;
 
-    /* -------------------- Utilities -------------------- */
+    /* -------------------- Utilities & Date / Timeframe Helpers -------------------- */
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -666,6 +726,124 @@
       return { label: 'Flexible', cls: 'bg-canvas text-ink-muted border-hairline' };
     }
 
+    function parseLocalIsoDate(isoStr) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoStr || '').trim());
+      if (!m) return null;
+      const y = Number(m[1]), mo = Number(m[2]) - 1, d = Number(m[3]);
+      const date = new Date(y, mo, d);
+      if (date.getFullYear() !== y || date.getMonth() !== mo || date.getDate() !== d) return null;
+      return date;
+    }
+
+    function getTodayLocalMidnight() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getTodayIsoString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDaysUntil(isoDate) {
+      const target = parseLocalIsoDate(isoDate);
+      if (!target) return null;
+      return Math.round((target - getTodayLocalMidnight()) / 86400000);
+    }
+
+    function getBucketFromDueDate(isoDate) {
+      const diff = getDaysUntil(isoDate);
+      if (diff === null) return '';
+      if (diff < 0) return 'overdue';
+      if (diff === 0) return 'today';
+      if (diff <= 7) return 'this_week';
+      if (diff <= 14) return 'next_week';
+      return 'later';
+    }
+
+    function getEffectiveTimeframe(task) {
+      if (task.dueDate) {
+        const computed = getBucketFromDueDate(task.dueDate);
+        if (computed) return computed;
+      }
+      if (task.timeframe && VALID_MANUAL_TIMEFRAMES.has(task.timeframe)) {
+        return task.timeframe;
+      }
+      return '';
+    }
+
+    function getTimeframeLabel(bucketId) {
+      const found = TIMEFRAME_BUCKETS.find(b => b.id === bucketId);
+      return found ? found.label : '';
+    }
+
+    function formatShortDate(isoDate) {
+      const date = parseLocalIsoDate(isoDate);
+      if (!date) return isoDate;
+      const diff = getDaysUntil(isoDate);
+      const opts = { month: 'short', day: 'numeric' };
+      if (diff !== null && Math.abs(diff) > 180) opts.year = 'numeric';
+      return date.toLocaleDateString('en-US', opts);
+    }
+
+    // Normalizes legacy free-form timeframe strings into canonical buckets while preserving detail in scheduleNote
+    function normalizeScheduleFields(rawTimeframe, rawDueDate, rawScheduleNote) {
+      let dueDate = parseLocalIsoDate(rawDueDate) ? String(rawDueDate).trim() : '';
+      let scheduleNote = String(rawScheduleNote || '').trim();
+      const tfRaw = String(rawTimeframe || '').trim();
+
+      if (!tfRaw) {
+        return { timeframe: '', dueDate, scheduleNote };
+      }
+
+      // Already a canonical bucket ID
+      if (VALID_MANUAL_TIMEFRAMES.has(tfRaw)) {
+        return { timeframe: tfRaw, dueDate, scheduleNote };
+      }
+
+      // If AI accidentally placed an ISO date inside timeframe
+      if (parseLocalIsoDate(tfRaw)) {
+        if (!dueDate) dueDate = tfRaw;
+        return { timeframe: '', dueDate, scheduleNote };
+      }
+
+      const lower = tfRaw.toLowerCase();
+
+      // Exact generic bucket labels (no extra detail to preserve)
+      if (/^(today|asap|now)$/.test(lower)) return { timeframe: 'today', dueDate, scheduleNote };
+      if (/^this\s+week$/.test(lower)) return { timeframe: 'this_week', dueDate, scheduleNote };
+      if (/^next\s+week$/.test(lower)) return { timeframe: 'next_week', dueDate, scheduleNote };
+      if (/^(later|upcoming|this\s+month|next\s+month|anytime|flexible|someday|whenever|backlog)$/.test(lower)) {
+        return { timeframe: 'later', dueDate, scheduleNote };
+      }
+      if (/^(waiting|waiting\s*\/?\s*triggered|blocked|parked|on\s+hold|pending)$/.test(lower)) {
+        return { timeframe: 'waiting', dueDate, scheduleNote };
+      }
+
+      // Compound or descriptive legacy strings: assign canonical bucket + preserve descriptive detail in scheduleNote
+      let bucket = 'later';
+      let extractedNote = tfRaw;
+
+      if (/\btoday\b/.test(lower)) {
+        bucket = 'today';
+        extractedNote = tfRaw.replace(/^today\s*[-–—/:(]*\s*/i, '').replace(/\)$/, '').trim();
+      } else if (/\bthis\s+week\b/.test(lower)) {
+        bucket = 'this_week';
+        extractedNote = tfRaw.replace(/^this\s+week\s*[-–—/:(]*\s*/i, '').replace(/\)$/, '').trim();
+      } else if (/\bnext\s+week\b/.test(lower)) {
+        bucket = 'next_week';
+        extractedNote = tfRaw.replace(/^next\s+week\s*[-–—/:(]*\s*/i, '').replace(/\)$/, '').trim();
+      } else if (/^(once|after|when|waiting|blocked|pending|parked)\b/.test(lower) || /\bwaiting\s+(on|for)\b/.test(lower)) {
+        bucket = 'waiting';
+      }
+
+      if (!scheduleNote && extractedNote) {
+        scheduleNote = extractedNote;
+      }
+
+      return { timeframe: bucket, dueDate, scheduleNote };
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -707,7 +885,17 @@
       showToast('Copied to clipboard');
     }
 
-    // Normalize any imported task into the clean flexible schema
+    function downloadJsonFile(payload, filename) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Normalize any task (legacy local, Gist, or AI import) into the clean schema
     function normalizeTask(raw) {
       const validLanes = new Set(LANES.map(l => l.id));
       const validUrgencies = new Set(['urgent', 'soon', 'flexible']);
@@ -716,8 +904,14 @@
       if (!validLanes.has(lane)) {
         if (lane.includes('quick')) lane = 'quick_win';
         else if (lane.includes('scary') || lane.includes('dread') || lane.includes('high')) lane = 'scary';
-        else if (lane.includes('band') || lane.includes('later')) lane = 'bandwidth';
-        else lane = 'medium';
+        else if (
+          lane.includes('park') || lane.includes('wait') || lane.includes('block') ||
+          lane.includes('band') || lane.includes('later') || lane.includes('defer') || lane.includes('someday')
+        ) {
+          lane = 'parked';
+        } else {
+          lane = 'medium';
+        }
       }
 
       let urgency = String(raw?.urgency || 'soon').toLowerCase().trim();
@@ -726,6 +920,8 @@
         else if (urgency.includes('flex') || urgency.includes('upcom') || urgency.includes('low')) urgency = 'flexible';
         else urgency = 'soon';
       }
+
+      const sched = normalizeScheduleFields(raw?.timeframe, raw?.dueDate, raw?.scheduleNote);
 
       const rawSteps = Array.isArray(raw?.microsteps) ? raw.microsteps : [];
       const microsteps = rawSteps
@@ -760,7 +956,9 @@
         title: String(raw?.title || 'Untitled Task').trim(),
         lane,
         urgency,
-        timeframe: String(raw?.timeframe || '').trim(),
+        timeframe: sched.timeframe,
+        dueDate: sched.dueDate,
+        scheduleNote: sched.scheduleNote,
         track: String(raw?.track || 'General').trim(),
         estimate: String(raw?.estimate || '').trim(),
         done: Boolean(raw?.done),
@@ -828,6 +1026,8 @@
           lane: inc.lane || target.lane,
           urgency: inc.urgency || target.urgency,
           timeframe: inc.timeframe !== '' ? inc.timeframe : target.timeframe,
+          dueDate: inc.dueDate !== '' ? inc.dueDate : (target.dueDate || ''),
+          scheduleNote: inc.scheduleNote !== '' ? inc.scheduleNote : (target.scheduleNote || ''),
           track: inc.track || target.track,
           estimate: inc.estimate !== '' ? inc.estimate : target.estimate,
           done: mergedDone,
@@ -1186,10 +1386,8 @@
             ? remote.hash !== syncMeta.lastSyncedHash
             : remote.tasks.length > 0;
           if (!remoteChanged) {
-            // Remote hasn't changed since last sync -> safe to push pending local changes
             await pushToGist(true);
           } else {
-            // Both sides changed -> surface calm resolution banner without overwriting
             showConflictBanner(remote);
           }
           return;
@@ -1219,11 +1417,9 @@
       const stripped = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
       candidates.push(stripped);
 
-      // Extract fenced code block if surrounded by prose
       const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
       if (fenceMatch && fenceMatch[1]) candidates.push(fenceMatch[1].trim());
 
-      // Extract first balanced-looking [...] array or {...} object
       const firstBracket = text.indexOf('[');
       const lastBracket = text.lastIndexOf(']');
       if (firstBracket !== -1 && lastBracket > firstBracket) {
@@ -1262,7 +1458,6 @@
         } catch (e) {}
       }
 
-      // Last-resort fallback: bulleted or numbered plain-text lines
       const lines = stripped
         .split('\n')
         .map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
@@ -1278,7 +1473,6 @@
       const provider = settings.aiProvider || 'gemini';
       const activeKey = provider === 'openrouter' ? settings.openrouterApiKey : settings.geminiApiKey;
 
-      // Graceful offline fallback when no API key is configured
       if (!activeKey) {
         const starters = [
           'Open the needed tab, document, or contact info (just look, no pressure)',
@@ -1315,7 +1509,7 @@ Break the task below into 3 to 5 tiny, concrete, ultra-low-friction micro-steps 
 ${nextUnchecked.length ? 'The task already has steps; generate smaller, gentler starter actions for the remaining unchecked work without repeating existing step wording.' : ''}
 
 Task Title: ${task.title}
-Discomfort Lane: ${task.lane}
+Friction / Status Lane: ${task.lane}
 Time Estimate: ${task.estimate || 'Unspecified'}
 Full Context Drawer: ${JSON.stringify(task.context || {})}
 Existing Micro-Steps: ${JSON.stringify(existingSteps)}
@@ -1398,9 +1592,131 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       }
     }
 
+    /* -------------------- Cleanup & Track Management Helpers -------------------- */
+    function clearCompletedTasks(exportFirst = false) {
+      const completed = tasks.filter(t => t.done);
+      if (!completed.length) {
+        showToast('No completed tasks to clear');
+        return;
+      }
+      if (exportFirst) {
+        downloadJsonFile(
+          { version: 2, archivedAt: new Date().toISOString(), tasks: completed },
+          `life-ops-completed-${getTodayIsoString()}.json`
+        );
+      }
+      const removedIds = new Set(completed.map(t => t.id));
+      tasks = tasks.filter(t => !t.done);
+      removedIds.forEach(id => {
+        delete ui.expanded[id];
+        delete ui.stepDrafts[id];
+      });
+      ui.clearCompletedConfirm = false;
+      document.getElementById('clear-completed-confirm-box').classList.add('hidden');
+      saveTasks(true);
+      render();
+      if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+        renderTrackManager();
+        syncSettingsCounts();
+      }
+      showToast(
+        exportFirst
+          ? `Exported & cleared ${completed.length} completed task${completed.length === 1 ? '' : 's'}`
+          : `Cleared ${completed.length} completed task${completed.length === 1 ? '' : 's'}`
+      );
+    }
+
+    function renameOrMergeTrack(fromTrack, toTrackRaw) {
+      const target = String(toTrackRaw || '').trim();
+      if (!target || target === fromTrack) return;
+      const existedBefore = tasks.some(t => (t.track || 'General') === target);
+      let count = 0;
+      tasks.forEach(t => {
+        if ((t.track || 'General') === fromTrack) {
+          t.track = target;
+          count++;
+        }
+      });
+      if (ui.trackFilter === fromTrack) ui.trackFilter = target;
+      ui.editingTrackName = null;
+      saveTasks(true);
+      render();
+      renderTrackManager();
+      showToast(
+        existedBefore
+          ? `Merged ${count} task${count === 1 ? '' : 's'} into "${target}"`
+          : `Renamed "${fromTrack}" to "${target}"`
+      );
+    }
+
+    function renderTrackManager() {
+      const container = document.getElementById('track-manager-list');
+      if (!container) return;
+
+      const counts = new Map();
+      tasks.forEach(t => {
+        const name = t.track || 'General';
+        const cur = counts.get(name) || { active: 0, done: 0 };
+        if (t.done) cur.done++;
+        else cur.active++;
+        counts.set(name, cur);
+      });
+
+      const sorted = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      if (!sorted.length) {
+        container.innerHTML = '<p class="text-xs text-ink-subtle italic">No tracks on the board yet.</p>';
+        return;
+      }
+
+      container.innerHTML = sorted.map(([name, c]) => {
+        const isEditing = ui.editingTrackName === name;
+        const countLabel = c.done > 0
+          ? `${c.active} active, ${c.done} done`
+          : `${c.active} active`;
+
+        if (isEditing) {
+          return `
+            <form data-track-rename-form="${escapeHtml(name)}" class="flex flex-wrap items-center gap-1.5 p-2 bg-canvas border border-sage-border rounded-xl">
+              <input type="text" list="track-suggestions" value="${escapeHtml(name)}" class="flex-1 min-w-[140px] px-2.5 py-1 text-xs bg-surface border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-sage/30" />
+              <button type="submit" class="px-2.5 py-1 text-xs font-medium text-white bg-sage hover:bg-[#25664a] rounded-lg">Apply</button>
+              <button type="button" data-track-cancel class="px-2 py-1 text-xs text-ink-muted hover:text-ink">Cancel</button>
+            </form>
+          `;
+        }
+
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-canvas/60 border border-hairline rounded-xl">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 text-[11px] font-medium rounded-full border truncate ${getTrackClasses(name)}">${escapeHtml(name)}</span>
+              <span class="text-[11px] text-ink-subtle shrink-0">${countLabel}</span>
+            </div>
+            <button type="button" data-track-edit="${escapeHtml(name)}" class="shrink-0 text-[11px] font-medium text-ink-muted hover:text-ink px-2 py-0.5 rounded-lg hover:bg-surface transition">
+              Rename / Merge
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncSettingsCounts() {
+      const done = tasks.filter(t => t.done).length;
+      const el1 = document.getElementById('settings-completed-count');
+      const el2 = document.getElementById('clear-completed-confirm-count');
+      const btn = document.getElementById('ask-clear-completed-btn');
+      if (el1) el1.textContent = done;
+      if (el2) el2.textContent = done;
+      if (btn) btn.disabled = done === 0;
+      if (btn) btn.classList.toggle('opacity-50', done === 0);
+    }
+
     /* -------------------- Filtering, Sorting & Rendering -------------------- */
     function hasActiveFilters() {
       return ui.urgencyFilter !== 'all' || ui.trackFilter !== 'all' || ui.timeframeFilter !== 'all';
+    }
+
+    // Pool used for populating dropdowns: active tasks only unless "Show Completed" is enabled
+    function getDropdownSourceTasks() {
+      return ui.showCompleted ? tasks : tasks.filter(t => !t.done);
     }
 
     function getFilteredTasks() {
@@ -1408,7 +1724,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         if (!ui.showCompleted && t.done) return false;
         if (ui.urgencyFilter !== 'all' && t.urgency !== ui.urgencyFilter) return false;
         if (ui.trackFilter !== 'all' && (t.track || 'General') !== ui.trackFilter) return false;
-        if (ui.timeframeFilter !== 'all' && (t.timeframe || '') !== ui.timeframeFilter) return false;
+        if (ui.timeframeFilter !== 'all' && getEffectiveTimeframe(t) !== ui.timeframeFilter) return false;
         return true;
       });
 
@@ -1418,6 +1734,21 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           return (URGENCY_RANK[a.urgency] ?? 1) - (URGENCY_RANK[b.urgency] ?? 1);
         });
       }
+
+      if (ui.sortOrder === 'timeframe') {
+        return [...filtered].sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          const rankA = TIMEFRAME_RANK[getEffectiveTimeframe(a)] ?? 6;
+          const rankB = TIMEFRAME_RANK[getEffectiveTimeframe(b)] ?? 6;
+          if (rankA !== rankB) return rankA - rankB;
+          // Within same bucket, earlier due dates first
+          if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+          if (a.dueDate) return -1;
+          if (b.dueDate) return 1;
+          return (URGENCY_RANK[a.urgency] ?? 1) - (URGENCY_RANK[b.urgency] ?? 1);
+        });
+      }
+
       return filtered;
     }
 
@@ -1441,6 +1772,26 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       document.getElementById('toggle-show-completed').checked = ui.showCompleted;
       document.getElementById('sort-order').value = ui.sortOrder;
 
+      // Header quick "Clear Done" controls
+      const clearSlot = document.getElementById('header-clear-completed-slot');
+      if (done === 0) {
+        ui.clearCompletedConfirm = false;
+        clearSlot.innerHTML = '';
+      } else if (ui.clearCompletedConfirm) {
+        clearSlot.innerHTML = `
+          <span class="text-[11px] text-amberwarm font-medium">Clear ${done}?</span>
+          <button type="button" data-header-clear="confirm" class="px-2 py-0.5 text-[11px] font-medium text-white bg-amberwarm hover:bg-[#965612] rounded-md transition">Yes</button>
+          <button type="button" data-header-clear="export-confirm" class="px-2 py-0.5 text-[11px] font-medium text-amberwarm bg-amberwarm-soft border border-amberwarm-border hover:bg-[#fcecd6] rounded-md transition">Export &amp; Clear</button>
+          <button type="button" data-header-clear="cancel" class="px-1.5 py-0.5 text-[11px] text-ink-muted hover:text-ink">Cancel</button>
+        `;
+      } else {
+        clearSlot.innerHTML = `
+          <button type="button" data-header-clear="ask" class="px-2 py-0.5 text-[11px] font-medium text-ink-subtle hover:text-terracotta border border-transparent hover:border-terracotta-border hover:bg-terracotta-soft rounded-md transition" title="Clear completed tasks">
+            Clear Done
+          </button>
+        `;
+      }
+
       // View toggle
       const boardBtn = document.getElementById('view-board-btn');
       const listBtn = document.getElementById('view-list-btn');
@@ -1461,26 +1812,79 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           }">${u.label}</button>`;
         }).join('');
 
-      // Dynamic Tracks
-      const tracks = Array.from(new Set(tasks.map(t => t.track || 'General'))).sort((a, b) => a.localeCompare(b));
+      // Active-aware source pool for dropdowns (never polluted by hidden completed tasks!)
+      const pool = getDropdownSourceTasks();
+
+      // Dynamic Tracks with counts
+      const trackCounts = new Map();
+      pool.forEach(t => {
+        const tr = t.track || 'General';
+        trackCounts.set(tr, (trackCounts.get(tr) || 0) + 1);
+      });
+      const tracks = Array.from(trackCounts.keys()).sort((a, b) => a.localeCompare(b));
       const trackSel = document.getElementById('track-filter');
-      if (ui.trackFilter !== 'all' && !tracks.includes(ui.trackFilter)) ui.trackFilter = 'all';
+      if (ui.trackFilter !== 'all' && !trackCounts.has(ui.trackFilter)) ui.trackFilter = 'all';
       trackSel.innerHTML = `<option value="all">All Tracks</option>` +
-        tracks.map(tr => `<option value="${escapeHtml(tr)}" ${tr === ui.trackFilter ? 'selected' : ''}>${escapeHtml(tr)}</option>`).join('');
+        tracks.map(tr => `<option value="${escapeHtml(tr)}" ${tr === ui.trackFilter ? 'selected' : ''}>${escapeHtml(tr)} (${trackCounts.get(tr)})</option>`).join('');
 
-      // Update Track datalist for Add/Edit modal
+      // Update Track datalist for Add/Edit modal & Track Manager (prefer active tracks first)
+      const activeTracks = Array.from(new Set(tasks.filter(t => !t.done).map(t => t.track || 'General'))).sort((a, b) => a.localeCompare(b));
       const trackDatalist = document.getElementById('track-suggestions');
-      trackDatalist.innerHTML = tracks.map(tr => `<option value="${escapeHtml(tr)}"></option>`).join('');
+      trackDatalist.innerHTML = activeTracks.map(tr => `<option value="${escapeHtml(tr)}"></option>`).join('');
 
-      // Dynamic Timeframes
-      const timeframes = Array.from(new Set(tasks.map(t => t.timeframe).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      // Canonical Timeframes with counts (chronological, active-only unless Show Completed is on)
+      const tfCounts = new Map();
+      pool.forEach(t => {
+        const bucket = getEffectiveTimeframe(t);
+        if (bucket) tfCounts.set(bucket, (tfCounts.get(bucket) || 0) + 1);
+      });
       const tfSel = document.getElementById('timeframe-filter');
-      if (ui.timeframeFilter !== 'all' && !timeframes.includes(ui.timeframeFilter)) ui.timeframeFilter = 'all';
+      if (ui.timeframeFilter !== 'all' && !tfCounts.has(ui.timeframeFilter)) ui.timeframeFilter = 'all';
       tfSel.innerHTML = `<option value="all">All Timeframes</option>` +
-        timeframes.map(tf => `<option value="${escapeHtml(tf)}" ${tf === ui.timeframeFilter ? 'selected' : ''}>${escapeHtml(tf)}</option>`).join('');
+        TIMEFRAME_BUCKETS
+          .filter(b => tfCounts.has(b.id))
+          .map(b => `<option value="${b.id}" ${b.id === ui.timeframeFilter ? 'selected' : ''}>${escapeHtml(b.label)} (${tfCounts.get(b.id)})</option>`)
+          .join('');
 
       // Reset filters button visibility
       document.getElementById('reset-filters-btn').classList.toggle('hidden', !hasActiveFilters());
+    }
+
+    function renderSchedulePills(task) {
+      const pills = [];
+      const effBucket = getEffectiveTimeframe(task);
+
+      if (task.dueDate) {
+        const diff = getDaysUntil(task.dueDate);
+        const dateText = formatShortDate(task.dueDate);
+        if (!task.done && diff !== null && diff < 0) {
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-terracotta-soft text-terracotta border border-terracotta-border">Overdue &middot; ${escapeHtml(dateText)}</span>`);
+        } else if (!task.done && diff === 0) {
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-amberwarm-soft text-amberwarm border border-amberwarm-border">Due Today</span>`);
+        } else {
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F2F4F7] text-ink-muted border border-hairline">Due ${escapeHtml(dateText)}</span>`);
+        }
+        if (task.scheduleNote) {
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-canvas text-ink-muted border border-hairline">${escapeHtml(task.scheduleNote)}</span>`);
+        }
+      } else if (effBucket || task.scheduleNote) {
+        const bucketLabel = effBucket === 'waiting' ? 'Waiting' : getTimeframeLabel(effBucket);
+        let combined = task.scheduleNote || bucketLabel;
+        if (bucketLabel && task.scheduleNote) {
+          const noteStartsWithBucket = task.scheduleNote.toLowerCase().startsWith(bucketLabel.toLowerCase());
+          combined = (effBucket === 'later' || noteStartsWithBucket)
+            ? task.scheduleNote
+            : `${bucketLabel} · ${task.scheduleNote}`;
+        }
+        const cls = effBucket === 'waiting'
+          ? 'bg-slatecalm-soft text-slatecalm border-slatecalm-border'
+          : (effBucket === 'today'
+              ? 'bg-amberwarm-soft text-amberwarm border-amberwarm-border'
+              : 'bg-[#F2F4F7] text-ink-muted border-hairline');
+        pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${cls}">${escapeHtml(combined)}</span>`);
+      }
+
+      return pills.join('');
     }
 
     function renderCard(task) {
@@ -1550,7 +1954,6 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         </li>
       `).join('');
 
-      // Note: draggable is enabled dynamically ONLY from the card header so text inside the drawer remains freely selectable!
       return `
         <article
           data-task-id="${escapeHtml(task.id)}"
@@ -1588,7 +1991,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
               <div class="flex flex-wrap items-center gap-1.5 mt-2">
                 ${task.estimate ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-canvas text-ink-muted border border-hairline">${escapeHtml(task.estimate)}</span>` : ''}
                 <span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${urg.cls}">${urg.label}</span>
-                ${task.timeframe ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F2F4F7] text-ink-muted border border-hairline">${escapeHtml(task.timeframe)}</span>` : ''}
+                ${renderSchedulePills(task)}
                 ${task.track ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${getTrackClasses(task.track)}">${escapeHtml(task.track)}</span>` : ''}
                 ${steps.length > 0 ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full ${doneSteps === steps.length ? 'bg-sage-soft text-sage' : 'bg-canvas text-ink-subtle'}">${doneSteps}/${steps.length}</span>` : ''}
               </div>
@@ -1838,6 +2241,21 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       if (focusLabel) wrapper.querySelector('[data-cb-label]').focus();
     }
 
+    function syncDueDateBucketHint() {
+      const dueVal = document.getElementById('tf-duedate').value;
+      const hint = document.getElementById('tf-timeframe-auto-hint');
+      const tfSel = document.getElementById('tf-timeframe');
+      if (dueVal && parseLocalIsoDate(dueVal)) {
+        const bucket = getBucketFromDueDate(dueVal);
+        hint.textContent = `Auto from due date: ${getTimeframeLabel(bucket)}`;
+        hint.classList.remove('hidden');
+        tfSel.classList.add('opacity-60');
+      } else {
+        hint.classList.add('hidden');
+        tfSel.classList.remove('opacity-60');
+      }
+    }
+
     function openTaskModal(task = null) {
       document.getElementById('task-modal-title').textContent = task ? 'Edit Task' : 'Add Task';
       document.getElementById('tf-id').value = task ? task.id : '';
@@ -1847,6 +2265,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       document.getElementById('tf-track').value = task ? (task.track || '') : '';
       document.getElementById('tf-estimate').value = task ? (task.estimate || '') : '';
       document.getElementById('tf-timeframe').value = task ? (task.timeframe || '') : '';
+      document.getElementById('tf-duedate').value = task ? (task.dueDate || '') : '';
+      document.getElementById('tf-schedulenote').value = task ? (task.scheduleNote || '') : '';
+      syncDueDateBucketHint();
 
       const ctx = task?.context || {};
       document.getElementById('tf-summary').value = ctx.summary || '';
@@ -1882,6 +2303,10 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       document.getElementById('set-autosync').checked = Boolean(settings.autoSync);
       document.getElementById('sync-feedback-box').classList.add('hidden');
       document.getElementById('clear-confirm-box').classList.add('hidden');
+      document.getElementById('clear-completed-confirm-box').classList.add('hidden');
+      ui.editingTrackName = null;
+      renderTrackManager();
+      syncSettingsCounts();
       openModal('settings-modal');
     }
 
@@ -1893,7 +2318,6 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     }
 
     /* -------------------- Event Wiring -------------------- */
-    // Escape key closes open modal or cancels pending inline delete/clear confirm
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       const openModals = getOpenModalIds();
@@ -1902,8 +2326,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         closeModal(openModals[openModals.length - 1]);
         return;
       }
-      if (ui.deleteConfirmId) {
+      if (ui.deleteConfirmId || ui.clearCompletedConfirm) {
         ui.deleteConfirmId = null;
+        ui.clearCompletedConfirm = false;
         render();
       }
     });
@@ -1921,6 +2346,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         pullFromGist(false, true);
       }
     });
+
+    document.getElementById('tf-duedate').addEventListener('input', syncDueDateBucketHint);
+    document.getElementById('tf-duedate').addEventListener('change', syncDueDateBucketHint);
 
     document.getElementById('add-copyblock-row-btn').addEventListener('click', () => {
       appendCopyBlockEditorRow('', '', true);
@@ -1959,6 +2387,49 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     document.getElementById('reset-filters-btn').addEventListener('click', resetAllFilters);
     document.getElementById('toggle-show-completed').addEventListener('change', (e) => { ui.showCompleted = e.target.checked; render(); });
 
+    // Header Clear Completed actions
+    document.getElementById('header-clear-completed-slot').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-header-clear]');
+      if (!btn) return;
+      const act = btn.dataset.headerClear;
+      if (act === 'ask') {
+        ui.clearCompletedConfirm = true;
+        render();
+      } else if (act === 'cancel') {
+        ui.clearCompletedConfirm = false;
+        render();
+      } else if (act === 'confirm') {
+        clearCompletedTasks(false);
+      } else if (act === 'export-confirm') {
+        clearCompletedTasks(true);
+      }
+    });
+
+    // Track Manager events inside Settings Modal
+    document.getElementById('track-manager-list').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-track-edit]');
+      if (editBtn) {
+        ui.editingTrackName = editBtn.dataset.trackEdit;
+        renderTrackManager();
+        const input = document.querySelector('#track-manager-list input');
+        if (input) { input.focus(); input.select(); }
+        return;
+      }
+      if (e.target.closest('[data-track-cancel]')) {
+        ui.editingTrackName = null;
+        renderTrackManager();
+      }
+    });
+
+    document.getElementById('track-manager-list').addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-track-rename-form]');
+      if (!form) return;
+      e.preventDefault();
+      const fromTrack = form.dataset.trackRenameForm;
+      const toTrack = form.querySelector('input').value;
+      renameOrMergeTrack(fromTrack, toTrack);
+    });
+
     // Conflict resolution banner actions
     document.getElementById('conflict-keep-local-btn').addEventListener('click', () => {
       hideConflictBanner();
@@ -1991,7 +2462,6 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     const boardRoot = document.getElementById('board-root');
 
     boardRoot.addEventListener('click', (e) => {
-      // Allow clicking links inside context without triggering other card actions
       if (e.target.closest('a[href]')) return;
 
       const emptyBtn = e.target.closest('[data-empty-action]');
@@ -2097,7 +2567,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         input.value = '';
         delete ui.stepDrafts[taskId];
         saveTasks(true);
-        render(taskId); // keep focus in input for effortless rapid entry
+        render(taskId);
       }
     });
 
@@ -2114,7 +2584,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       }
     });
 
-    // Header-only Drag Activation (keeps all text inside drawers 100% mouse-selectable!)
+    // Header-only Drag Activation
     let draggedTaskId = null;
 
     boardRoot.addEventListener('mousedown', (e) => {
@@ -2256,6 +2726,8 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       const rawSteps = document.getElementById('tf-microsteps').value
         .split('\n').map(l => l.trim()).filter(Boolean);
 
+      const rawDueDate = document.getElementById('tf-duedate').value.trim();
+
       const payload = {
         id: id || uid('task'),
         title,
@@ -2263,7 +2735,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         urgency: document.getElementById('tf-urgency').value,
         track: document.getElementById('tf-track').value.trim() || 'General',
         estimate: document.getElementById('tf-estimate').value.trim(),
-        timeframe: document.getElementById('tf-timeframe').value.trim(),
+        timeframe: document.getElementById('tf-timeframe').value,
+        dueDate: parseLocalIsoDate(rawDueDate) ? rawDueDate : '',
+        scheduleNote: document.getElementById('tf-schedulenote').value.trim(),
         done: false,
         context: {
           summary: document.getElementById('tf-summary').value.trim(),
@@ -2282,7 +2756,6 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           payload.microsteps = rawSteps.map((text, idx) => {
             const norm = text.toLowerCase().trim();
             if (prevDoneByText.has(norm)) return { text, done: Boolean(prevDoneByText.get(norm)) };
-            // If step count is unchanged and user edited a typo in-place, keep that row's done status
             if (rawSteps.length === prevSteps.length && prevSteps[idx]) {
               return { text, done: Boolean(prevSteps[idx].done) };
             }
@@ -2315,29 +2788,53 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       e.target.value = '';
     });
 
-    // Import AI Pack: Copy Schema Prompt (zero personal data)
+    // Import AI Pack: Context-Aware Schema Prompt (injects today's date + active Tracks + optional active IDs)
     document.getElementById('copy-schema-btn').addEventListener('click', (e) => {
-      const prompt = `Export a JSON array of tasks for my Life-Ops Board following this exact schema.
-FIXED ENUMS (must match exactly):
-- "lane": "quick_win" | "medium" | "scary" | "bandwidth"
-- "urgency": "urgent" | "soon" | "flexible"
+      const todayIso = getTodayIsoString();
+      const activeTasks = tasks.filter(t => !t.done);
+      const activeTracks = Array.from(new Set(activeTasks.map(t => t.track || 'General'))).sort((a, b) => a.localeCompare(b));
+      const includeActiveTasks = document.getElementById('schema-include-active-tasks')?.checked;
 
-FLEXIBLE FIELDS (free-form strings/arrays):
+      const trackLine = activeTracks.length
+        ? `- "track": MUST reuse one of these active tracks if it fits: ${JSON.stringify(activeTracks)}. Only invent a new concise track name if none apply.`
+        : `- "track": concise category name (reuse consistent track names across tasks).`;
+
+      const existingTasksSection = includeActiveTasks && activeTasks.length
+        ? `\nCURRENT ACTIVE TASKS ON BOARD (reuse an existing "id" ONLY if updating that task; otherwise do not duplicate it):\n${activeTasks.map(t => `- "${t.id}": ${t.title} [${t.track}]`).join('\n')}\n`
+        : '';
+
+      const prompt = `Export a JSON array of tasks for my Life-Ops Board following this exact schema.
+Today's date is ${todayIso}.
+
+FIXED ENUMS (must match exactly):
+- "lane":
+  - "quick_win" = low friction / easy start
+  - "medium" = mild resistance / focused effort
+  - "scary" = intimidating / high dread
+  - "parked" = blocked on an external event or intentionally deferred for later
+- "urgency": "urgent" | "soon" | "flexible"
+- "timeframe": "" | "today" | "this_week" | "next_week" | "later" | "waiting"
+  (NEVER put free-form date ranges or notes inside "timeframe". Use "dueDate" and "scheduleNote" instead.)
+
+SCHEDULING & METADATA FIELDS:
+- "dueDate": optional ISO date "YYYY-MM-DD" (preferred whenever there is a real deadline; the board auto-computes Overdue / Today / This Week / Next Week / Later from today's date ${todayIso}). Use "" if no specific date.
+- "scheduleNote": optional short human note or trigger condition (e.g., "Once Apostille arrives", "Before ABH submission"). Use "" if not needed.
 - "id": stable kebab-case slug (used to refresh existing cards on future imports without losing checkmarks)
-- "track": mirror existing track names from our tracker as a general rule, or create a clear custom track name when warranted
-- "timeframe": short human label (e.g., "Today", "This Week", "Before Jan 15", "Upcoming")
+${trackLine}
 - "estimate": human duration (e.g., "5 min", "30 min", "2 hrs")
 - "microsteps": 2–5 concrete, low-friction physical starter steps
-- "context": execution drawer containing everything needed in one place ("summary", "details" key-value pairs, "bullets" questions/reminders, and "copyBlocks" ready-to-copy drafts + translations)
-
+- "context": execution drawer ("summary", "details" key-value pairs, "bullets" questions/reminders, and "copyBlocks" ready-to-copy drafts + translations)
+${existingTasksSection}
 JSON Schema:
 [
   {
     "id": "stable-kebab-slug",
     "title": "Concrete, actionable task title",
-    "lane": "quick_win | medium | scary | bandwidth",
+    "lane": "quick_win | medium | scary | parked",
     "urgency": "urgent | soon | flexible",
-    "timeframe": "This Week",
+    "timeframe": "today | this_week | next_week | later | waiting",
+    "dueDate": "YYYY-MM-DD or empty string",
+    "scheduleNote": "Optional trigger or window note, or empty string",
     "track": "Track Name",
     "estimate": "15 min",
     "done": false,
@@ -2438,18 +2935,10 @@ Output ONLY valid JSON.`;
 
     // Export JSON (tasks + timestamp ONLY — never settings/keys)
     document.getElementById('export-json-btn').addEventListener('click', () => {
-      const exportPayload = {
-        version: 2,
-        exportedAt: new Date().toISOString(),
-        tasks
-      };
-      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `life-ops-tasks-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadJsonFile(
+        { version: 2, exportedAt: new Date().toISOString(), tasks },
+        `life-ops-tasks-${getTodayIsoString()}.json`
+      );
       showToast('Downloaded tasks JSON');
     });
 
@@ -2457,7 +2946,23 @@ Output ONLY valid JSON.`;
       copyText(JSON.stringify(tasks, null, 2), e.target);
     });
 
-    // Clear Board (inline confirm)
+    // Clear Completed (inline confirm in Settings)
+    document.getElementById('ask-clear-completed-btn').addEventListener('click', () => {
+      if (tasks.some(t => t.done)) {
+        document.getElementById('clear-completed-confirm-box').classList.remove('hidden');
+      }
+    });
+    document.getElementById('cancel-clear-completed-btn').addEventListener('click', () => {
+      document.getElementById('clear-completed-confirm-box').classList.add('hidden');
+    });
+    document.getElementById('confirm-clear-completed-btn').addEventListener('click', () => {
+      clearCompletedTasks(false);
+    });
+    document.getElementById('export-and-clear-completed-btn').addEventListener('click', () => {
+      clearCompletedTasks(true);
+    });
+
+    // Clear All Board (inline confirm)
     document.getElementById('ask-clear-board-btn').addEventListener('click', () => {
       document.getElementById('clear-confirm-box').classList.remove('hidden');
     });
