@@ -9,8 +9,8 @@ This document defines the JSON task-pack contract for **Life-Ops Board** (`index
 Traditional Kanban boards organize work by workflow stage (*To Do / Doing / Done*), which creates executive-function overhead when tasks carry emotional dread, bureaucratic ambiguity, or scattered contact details.
 
 Life-Ops Board solves this in three ways:
-1. **Emotional Friction / Energy Lanes (`lane`)**: Tasks are grouped by *how much activation energy or discomfort it takes to start*, not by topic or priority.
-2. **Calm Collapsed Cards**: Collapsed cards display only the title, completion ring, and compact metadata pills (`estimate`, `urgency`, `timeframe`, `track`, and micro-step progress).
+1. **Friction & Status Lanes (`lane`)**: Lanes 1–3 group actionable tasks strictly by *how much activation energy or emotional discomfort it takes to start* (`quick_win`, `medium`, `scary`), while Lane 4 (`parked`) holds tasks blocked on external events or intentionally deferred for later.
+2. **Calm Collapsed Cards & Clean Filters**: Collapsed cards display only the title, completion ring, and compact metadata pills (`estimate`, `urgency`, due date / timeframe / schedule note, `track`, and micro-step progress). Track and Timeframe dropdowns only list active tags (with counts) unless **Show Completed** is toggled on.
 3. **One-Stop Execution Drawers (`context`)**: Clicking a card expands everything needed to execute immediately—why the task matters, gotchas/boundaries, 1-click copyable phone numbers/IDs/addresses, call questions, ready-to-copy email/letter drafts, and tiny starter micro-steps.
 
 ---
@@ -25,14 +25,15 @@ The board accepts either:
 
 ## 3. Exact Task Schema: Fixed vs. Flexible Fields
 
-Only **two** fields (`lane` and `urgency`) use fixed enums. Every other field is deliberately free-form so future workflows, tracks, and planning horizons are never boxed into hardcoded categories.
+**Three** fields (`lane`, `urgency`, and `timeframe`) use fixed enums so lanes and filter dropdowns stay crisp and never accumulate stale or duplicate tags. Specific dates and trigger conditions belong in `dueDate` and `scheduleNote`, while tracks and execution details remain flexible.
 
 ### Fixed Fields (Strict Enums)
 
 | Field | Type | Allowed Values | How to Assign |
 | :--- | :--- | :--- | :--- |
-| `lane` | `string` | `"quick_win"` \| `"medium"` \| `"scary"` \| `"bandwidth"` | Assign by **emotional friction / startup dread**, not deadline:<br>• `"quick_win"`: Low friction, clear action, easy start (e.g., 5–15 min email or form check).<br>• `"medium"`: Moderate effort or mild ambiguity (e.g., preparing logistics, 30–60 min advisor call).<br>• `"scary"`: High dread, high stakes, intimidating phone call, or strict legal/bureaucratic protocol.<br>• `"bandwidth"`: Lower activation urgency, background admin, or waiting-dependent prep for high-energy days. |
-| `urgency` | `string` | `"urgent"` \| `"soon"` \| `"flexible"` | Assign by **time sensitivity**:<br>• `"urgent"`: Hard near-term deadline, narrow window, or critical blocker.<br>• `"soon"`: Important next step for today/this week/upcoming milestone without an immediate cliff.<br>• `"flexible"`: Safe to tackle whenever energy permits; no immediate penalty for waiting a few days. |
+| `lane` | `string` | `"quick_win"` \| `"medium"` \| `"scary"` \| `"parked"` | Lanes 1–3 classify **actionable tasks by emotional friction / startup dread** (not urgency). Lane 4 is for **blocked or deferred tasks**:<br>• `"quick_win"`: Low friction, clear action, easy start (e.g., 5–15 min email or form check).<br>• `"medium"`: Moderate effort or mild resistance (e.g., preparing logistics, 30–60 min advisor call).<br>• `"scary"`: High dread, high stakes, intimidating phone call, or strict legal/bureaucratic protocol.<br>• `"parked"`: Blocked on an external event/person (e.g., waiting for a document, reply, or transfer) or intentionally deferred for later. *(Legacy `"bandwidth"` values auto-migrate to `"parked"` on load/import.)* |
+| `urgency` | `string` | `"urgent"` \| `"soon"` \| `"flexible"` | Assign by **time sensitivity**:<br>• `"urgent"`: Hard near-term deadline, narrow window, or critical blocker.<br>• `"soon"`: Important next step for today/this week/upcoming milestone without an immediate cliff.<br>• `"flexible"`: Safe to tackle whenever energy permits; no immediate penalty for waiting. |
+| `timeframe` | `string` | `""` \| `"today"` \| `"this_week"` \| `"next_week"` \| `"later"` \| `"waiting"` | Canonical filter bucket only. **Never put free-form date ranges or trigger phrases here**—put those in `dueDate` and `scheduleNote`.<br>• If `dueDate` is provided, the board automatically computes and rolls the task through `Overdue` → `Today` → `This Week` → `Next Week` → `Later` as the calendar advances (you may leave `timeframe: ""` when `dueDate` is set).<br>• Use `"waiting"` for externally gated tasks paired with a `scheduleNote` (e.g., `"Once certified copy arrives"`). *(Legacy free-form strings automatically normalize into a canonical bucket + `scheduleNote`.)* |
 
 ### Flexible Fields (Free-Form Strings & Structures)
 
@@ -40,8 +41,9 @@ Only **two** fields (`lane` and `urgency`) use fixed enums. Every other field is
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Recommended | Stable, descriptive `kebab-case` slug (e.g., `"submit-renewal-cover-letter"`). Used to match and refresh existing cards on re-import without losing checkmarks. Auto-generated if omitted. |
 | `title` | `string` | **Yes** | Concrete, verb-first action title (e.g., `"Call municipal office to confirm drop-off protocol"`). |
-| `track` | `string` | Optional | Free-form category/workstream label (defaults to `"General"`). **Auto-colored deterministically** by string hash and **dynamically populates** the Track filter dropdown. Mirror the user's state tracker track names as a general rule, while creating new custom tracks whenever genuinely helpful. |
-| `timeframe` | `string` | Optional | Short human timing label (e.g., `"Today"`, `"This Week"`, `"Before Jan 15"`, `"Upcoming"`). **Dynamically populates** the Timeframe filter dropdown. |
+| `dueDate` | `string` | Optional | ISO calendar date `"YYYY-MM-DD"` (e.g., `"2027-01-16"`). **Preferred whenever a real deadline or target date exists** so the board auto-rolls the timeframe bucket and highlights `Due Today` / `Overdue` automatically. Use `""` if no specific date applies. |
+| `scheduleNote` | `string` | Optional | Short human timing note or waiting trigger (e.g., `"Before holiday closure"`, `"Once certified copy arrives"`, `"Jan 24–31"`). Displayed on the card pill without polluting the Timeframe filter dropdown. Use `""` if not needed. |
+| `track` | `string` | Optional | Category/workstream label (defaults to `"General"`). **Auto-colored deterministically** by string hash and **dynamically populates** the active Track filter (with counts). Reuse the user's existing active track names consistently to avoid near-duplicate tracks; users can also rename/merge tracks in **Sync & Settings → Manage & Merge Tracks**. |
 | `estimate` | `string` | Optional | Human-friendly duration string (e.g., `"5 min"`, `"20 min"`, `"1 hr"`, `"Half day"`). Rendered as a compact pill. |
 | `done` | `boolean` | Optional | Defaults to `false`. |
 | `microsteps` | `array` | Optional | Array of `{ "text": string, "done": boolean }` (also accepts plain `string` items on import). Aim for **2–5 tiny, physical starter steps** (the first step should take ≤2 minutes, e.g., opening a specific tab or document). |
@@ -84,12 +86,14 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
 1. **Smart Merge & Refresh *(Default)***:
    - Matches each incoming task against existing board tasks by exact `id` first, then case-insensitive `title`.
    - **New tasks** are prepended to the board.
-   - **Matching tasks** have their `title`, `lane`, `urgency`, `timeframe`, `track`, `estimate`, and non-empty `context` fields refreshed with the latest details/drafts from the AI pack—while **preserving local completion state** (`task.done` remains checked if already done locally, and matching `microsteps` retain their `done: true` checkmarks; if incoming `microsteps` or `copyBlocks` are empty, local ones are kept).
+   - **Matching tasks** have their `title`, `lane`, `urgency`, `timeframe`, `dueDate`, `scheduleNote`, `track`, `estimate`, and non-empty `context` fields refreshed with the latest details/drafts from the AI pack—while **preserving local completion state** (`task.done` remains checked if already done locally, and matching `microsteps` retain their `done: true` checkmarks; if incoming `microsteps` or `copyBlocks` are empty, local ones are kept).
    - Displays exact import counts (e.g., `Imported: 2 new, 3 updated (2 unchanged)`).
 2. **Add New Only**:
    - Strictly skips any incoming task whose `id` or `title` already exists on the board, leaving existing cards completely untouched.
 3. **Replace Entire Board**:
    - Clears the board and loads only the imported task array.
+
+**Context-Aware Prompt Helper:** Clicking **Copy JSON Schema Prompt** inside **Import AI Pack** automatically embeds today's date (`YYYY-MM-DD`), the board's active Track names, and (optionally) active task IDs and titles so an AI session can reuse existing tracks and update matching cards in place instead of creating duplicates.
 
 **Agent Takeaway:** Reuse the same `id` slug across sessions when updating an existing unfinished action item (e.g., updating a cover letter draft after an advisor call) so **Smart Merge & Refresh** updates the card cleanly in place.
 
@@ -104,7 +108,9 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
     "title": "Call Legal Advisory Center (travel rules, mail forwarding & drop-off proof)",
     "lane": "scary",
     "urgency": "urgent",
-    "timeframe": "This Week",
+    "timeframe": "this_week",
+    "dueDate": "",
+    "scheduleNote": "",
     "track": "Legal & Counseling",
     "estimate": "20 min",
     "done": false,
@@ -135,7 +141,9 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
     "title": "Print signed cover note & submit physical certificate at municipal mailbox",
     "lane": "scary",
     "urgency": "urgent",
-    "timeframe": "Before Holiday Closure",
+    "timeframe": "",
+    "dueDate": "2027-01-04",
+    "scheduleNote": "Before holiday closure",
     "track": "Municipal Registration",
     "estimate": "30 min",
     "done": false,
@@ -173,7 +181,9 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
     "title": "Review & send saved email draft to University Admissions Office",
     "lane": "quick_win",
     "urgency": "soon",
-    "timeframe": "Today",
+    "timeframe": "today",
+    "dueDate": "",
+    "scheduleNote": "",
     "track": "University Admissions",
     "estimate": "5 min",
     "done": false,
@@ -197,6 +207,34 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
           "text": "Dear Admissions Team,\n\nThank you again for your detailed feedback earlier this autumn. Following a recent counseling session, I wanted to briefly check whether any alternative admission or preparatory pathways exist within the state university system for my academic profile, or which advisory office would be best suited for a short consultation.\n\nKind regards,\n[Your Name]"
         }
       ]
+    }
+  },
+  {
+    "id": "submit-apostilled-transcript-packet",
+    "title": "Scan & upload certified transcript packet once apostille arrives",
+    "lane": "parked",
+    "urgency": "flexible",
+    "timeframe": "waiting",
+    "dueDate": "",
+    "scheduleNote": "Once apostille arrives",
+    "track": "University Admissions",
+    "estimate": "20 min",
+    "done": false,
+    "microsteps": [
+      { "text": "Check mail tracking notification once delivery is confirmed", "done": false },
+      { "text": "Scan both the certified transcript and apostille stamp as a single PDF", "done": false },
+      { "text": "Upload PDF to the admissions portal and save the confirmation receipt", "done": false }
+    ],
+    "context": {
+      "summary": "Externally blocked until the physical apostille arrives in the mail. Parked out of active friction lanes until unblocked.",
+      "details": [
+        { "label": "Portal", "value": "https://portal.example-uni.edu" },
+        { "label": "Required Format", "value": "Single combined PDF (max 10 MB)" }
+      ],
+      "bullets": [
+        "Do not send partial scans before the apostille page is attached."
+      ],
+      "copyBlocks": []
     }
   }
 ]

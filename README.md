@@ -4,13 +4,14 @@ A calm, friction-aware, single-file HTML/JS Kanban and execution-drawer board de
 
 ## Key Features
 
-- **Friction / Energy Lanes**: Organizes tasks by startup resistance (`Quick Win`, `Medium Discomfort`, `Scary / High Dread`, `When Bandwidth`) rather than rigid project stages.
+- **Friction & Status Lanes**: Organizes actionable tasks by startup resistance (`Quick Win`, `Medium Discomfort`, `Scary / High Dread`) and separates blocked or intentionally deferred work into `Parked / Waiting` (legacy `bandwidth` tasks auto-migrate seamlessly).
+- **Canonical Timeframes & Auto-Rolling Due Dates**: Filters stay clean with active-only dropdowns (with item counts) and fixed chronological buckets (`Overdue`, `Today`, `This Week`, `Next Week`, `Later`, `Waiting / Triggered`). Adding an optional ISO `dueDate` (`YYYY-MM-DD`) automatically rolls tasks forward as days pass, while `scheduleNote` displays trigger conditions or windows on cards without cluttering the filter dropdown.
 - **Uncluttered Cards + Rich Execution Drawers**: Cards stay quiet until clicked open, revealing context summaries, 1-click copyable phone numbers/IDs/addresses, call questions, multi-draft copy blocks (e.g., original letter + reference translation), and checkable micro-steps.
 - **1-Click `✨ Chunk Smaller`**: Breaks intimidating tasks (or remaining unchecked steps) into 2-minute micro-steps using either **Gemini API** or **OpenRouter** (with editable model IDs), falling back gracefully to offline starter steps when no API key is configured.
-- **One-Way AI Task Pack Import**: Paste JSON directly from your AI workflow (or load a `.json` file) with **Smart Merge & Refresh** (updates existing cards by ID/title while keeping checkmarks), **Add New Only**, or **Replace Entire Board**.
+- **Context-Aware AI Task Pack Import**: Paste JSON directly from your AI workflow (or load a `.json` file) with **Smart Merge & Refresh** (updates existing cards by ID/title while keeping checkmarks), **Add New Only**, or **Replace Entire Board**. The built-in **Copy JSON Schema Prompt** automatically injects today's date, your active Track names, and optionally active task IDs to avoid duplicates.
+- **Track Merging & Completed Cleanup**: Rename or merge duplicate Tracks in one click under **Sync & Settings**, and reset finished work anytime via **Clear Done** (or **Export & Clear** to save a dated `.json` archive of completed tasks first).
 - **Private GitHub Gist Sync**: Syncs `life-ops-board-data.json` (tasks + timestamp only) across devices with unsynced-edit tracking and non-destructive divergence resolution so offline edits are never silently overwritten.
 - **Strict Local-Only Secrets**: API keys and GitHub tokens live strictly in browser `localStorage` (`lifeops_settings_v2`) and are excluded from Gist uploads and JSON exports.
-
 
 > **Security Tip:** On `username.github.io`, all project sites under that account share the same browser `localStorage` origin. Use a **spending-capped OpenRouter key** (or free-tier Gemini key) and scope your GitHub Personal Access Token strictly to **Gists** (Fine-grained PAT with *Account permissions → Gists: Read and write*, or Classic PAT with only the `gist` scope).
 
