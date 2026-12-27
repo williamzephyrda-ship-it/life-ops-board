@@ -158,10 +158,15 @@
       <!-- Row 2: Dynamic Filters -->
       <div id="filter-bar" class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Urgency Filter -->
-          <div class="flex flex-wrap items-center gap-1" id="urgency-filters">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">Urgency:</span>
+          <!-- Unified When Filter (Canonical Buckets, Active-Aware) -->
+          <div class="flex flex-wrap items-center gap-1" id="when-filters">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">When:</span>
           </div>
+
+          <!-- Optional Critical / Hard Deadline Toggle -->
+          <button id="critical-filter-btn" type="button" aria-pressed="false" class="hidden inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition bg-surface text-terracotta border-terracotta-border hover:bg-terracotta-soft">
+            <span>⚑ Critical</span>
+          </button>
 
           <!-- Track Filter (Active-Aware) -->
           <div class="flex items-center gap-1.5 ml-1">
@@ -171,21 +176,13 @@
             </select>
           </div>
 
-          <!-- Timeframe Filter (Canonical Buckets, Active-Aware) -->
-          <div class="flex items-center gap-1.5">
-            <label for="timeframe-filter" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Timeframe:</label>
-            <select id="timeframe-filter" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
-              <option value="all">All Timeframes</option>
-            </select>
-          </div>
-
           <!-- Sort Order -->
           <div class="flex items-center gap-1.5">
             <label for="sort-order" class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Sort:</label>
             <select id="sort-order" class="text-xs font-medium text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/30">
               <option value="manual">Manual Order</option>
-              <option value="urgency">Urgency First</option>
-              <option value="timeframe">Due / Timeframe</option>
+              <option value="timeframe">Due / When First</option>
+              <option value="critical">Critical First</option>
             </select>
           </div>
 
@@ -263,30 +260,29 @@
             </select>
           </div>
           <div>
-            <label for="tf-urgency" class="block text-xs font-medium text-ink-muted mb-1">Urgency</label>
-            <select id="tf-urgency" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
-              <option value="urgent">Urgent</option>
-              <option value="soon">Soon</option>
-              <option value="flexible">Flexible</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
             <label for="tf-track" class="block text-xs font-medium text-ink-muted mb-1">Track</label>
             <input id="tf-track" type="text" list="track-suggestions" placeholder="Any custom track" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
             <datalist id="track-suggestions"></datalist>
           </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div>
             <label for="tf-estimate" class="block text-xs font-medium text-ink-muted mb-1">Time Estimate</label>
             <input id="tf-estimate" type="text" placeholder="e.g., 15 min, 2 hrs" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
           </div>
+          <label class="flex items-start gap-2.5 px-3 py-2 bg-terracotta-soft/50 border border-terracotta-border/80 rounded-xl cursor-pointer select-none">
+            <input id="tf-critical" type="checkbox" class="mt-0.5 rounded border-terracotta-border text-terracotta focus:ring-terracotta/30" />
+            <span class="leading-tight">
+              <span class="block text-xs font-semibold text-terracotta">⚑ Critical / Hard Deadline</span>
+              <span class="block text-[11px] text-ink-muted">Important not to forget or miss on time</span>
+            </span>
+          </label>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="tf-timeframe" class="block text-xs font-medium text-ink-muted mb-1">Timeframe Bucket</label>
+            <label for="tf-timeframe" class="block text-xs font-medium text-ink-muted mb-1">When Bucket</label>
             <select id="tf-timeframe" class="w-full px-3 py-2 text-sm bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30">
               <option value="">Unscheduled</option>
               <option value="today">Today</option>
@@ -384,7 +380,7 @@
           </label>
         </div>
 
-        <textarea id="ai-pack-input" rows="8" placeholder='[{"id": "follow-up-email", "title": "Send follow-up inquiry", "lane": "quick_win", "urgency": "soon", "timeframe": "this_week", "dueDate": "2027-01-10", "scheduleNote": "", "track": "Administration", "estimate": "10 min", "done": false, "microsteps": [], "context": {"summary": ""}}]' class="w-full px-3.5 py-2.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
+        <textarea id="ai-pack-input" rows="8" placeholder='[{"id": "follow-up-email", "title": "Send follow-up inquiry", "lane": "quick_win", "timeframe": "this_week", "dueDate": "2027-01-10", "scheduleNote": "", "critical": false, "track": "Administration", "estimate": "10 min", "done": false, "microsteps": [], "context": {"summary": ""}}]' class="w-full px-3.5 py-2.5 text-xs font-mono bg-canvas/60 border border-hairline rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30 resize-y"></textarea>
 
         <!-- Import Modes -->
         <div class="space-y-2 text-xs text-ink bg-canvas/60 border border-hairline rounded-xl p-3">
@@ -588,23 +584,14 @@
       { id: 'parked', label: 'Parked / Waiting', subtitle: 'Blocked or deferred for later', dot: 'bg-slatecalm', headerBg: 'bg-slatecalm-soft/80 border-slatecalm-border', titleColor: 'text-slatecalm' }
     ];
 
-    const URGENCIES = [
-      { id: 'all', label: 'All' },
-      { id: 'urgent', label: 'Urgent' },
-      { id: 'soon', label: 'Soon' },
-      { id: 'flexible', label: 'Flexible' }
-    ];
-
-    const URGENCY_RANK = { urgent: 0, soon: 1, flexible: 2 };
-
-    // Canonical Timeframe Buckets (in chronological order)
+    // Canonical When / Timeframe Buckets (in chronological order)
     const TIMEFRAME_BUCKETS = [
       { id: 'overdue', label: 'Overdue' },
       { id: 'today', label: 'Today' },
       { id: 'this_week', label: 'This Week' },
       { id: 'next_week', label: 'Next Week' },
       { id: 'later', label: 'Later' },
-      { id: 'waiting', label: 'Waiting / Triggered' }
+      { id: 'waiting', label: 'Waiting' }
     ];
     const VALID_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week', 'later', 'waiting']);
     const TIMEFRAME_RANK = { overdue: 0, today: 1, this_week: 2, next_week: 3, later: 4, waiting: 5, '': 6 };
@@ -644,10 +631,10 @@
 
     let ui = {
       view: 'board', // 'board' | 'list'
-      urgencyFilter: 'all',
-      trackFilter: 'all',
       timeframeFilter: 'all',
-      sortOrder: 'manual', // 'manual' | 'urgency' | 'timeframe'
+      criticalOnly: false,
+      trackFilter: 'all',
+      sortOrder: 'manual', // 'manual' | 'timeframe' | 'critical'
       showCompleted: false,
       clearCompletedConfirm: false,
       editingTrackName: null,
@@ -718,12 +705,6 @@
 
     function getTrackClasses(track) {
       return TRACK_PALETTES[hashString(String(track || '').toLowerCase()) % TRACK_PALETTES.length];
-    }
-
-    function urgencyBadge(urgency) {
-      if (urgency === 'urgent') return { label: 'Urgent', cls: 'bg-terracotta-soft text-terracotta border-terracotta-border' };
-      if (urgency === 'soon') return { label: 'Soon', cls: 'bg-amberwarm-soft text-amberwarm border-amberwarm-border' };
-      return { label: 'Flexible', cls: 'bg-canvas text-ink-muted border-hairline' };
     }
 
     function parseLocalIsoDate(isoStr) {
@@ -898,7 +879,6 @@
     // Normalize any task (legacy local, Gist, or AI import) into the clean schema
     function normalizeTask(raw) {
       const validLanes = new Set(LANES.map(l => l.id));
-      const validUrgencies = new Set(['urgent', 'soon', 'flexible']);
 
       let lane = String(raw?.lane || 'medium').toLowerCase().trim();
       if (!validLanes.has(lane)) {
@@ -914,12 +894,10 @@
         }
       }
 
-      let urgency = String(raw?.urgency || 'soon').toLowerCase().trim();
-      if (!validUrgencies.has(urgency)) {
-        if (urgency.includes('urg') || urgency.includes('today') || urgency.includes('high')) urgency = 'urgent';
-        else if (urgency.includes('flex') || urgency.includes('upcom') || urgency.includes('low')) urgency = 'flexible';
-        else urgency = 'soon';
-      }
+      // Migrate legacy urgency: "urgent" -> critical: true cleanly when critical isn't explicitly set
+      const critical = raw?.critical !== undefined
+        ? Boolean(raw.critical)
+        : String(raw?.urgency || '').toLowerCase().trim() === 'urgent';
 
       const sched = normalizeScheduleFields(raw?.timeframe, raw?.dueDate, raw?.scheduleNote);
 
@@ -955,7 +933,7 @@
         id: raw?.id ? String(raw.id).trim() : uid('task'),
         title: String(raw?.title || 'Untitled Task').trim(),
         lane,
-        urgency,
+        critical,
         timeframe: sched.timeframe,
         dueDate: sched.dueDate,
         scheduleNote: sched.scheduleNote,
@@ -1019,12 +997,16 @@
           }));
         }
 
+        const hasIncomingCritical = Object.prototype.hasOwnProperty.call(incRaw || {}, 'critical') ||
+          String(incRaw?.urgency || '').toLowerCase().trim() === 'urgent';
+        const mergedCritical = hasIncomingCritical ? inc.critical : Boolean(target.critical);
+
         const updatedTask = {
           ...target,
           id: target.id,
           title: inc.title || target.title,
           lane: inc.lane || target.lane,
-          urgency: inc.urgency || target.urgency,
+          critical: mergedCritical,
           timeframe: inc.timeframe !== '' ? inc.timeframe : target.timeframe,
           dueDate: inc.dueDate !== '' ? inc.dueDate : (target.dueDate || ''),
           scheduleNote: inc.scheduleNote !== '' ? inc.scheduleNote : (target.scheduleNote || ''),
@@ -1711,41 +1693,45 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
 
     /* -------------------- Filtering, Sorting & Rendering -------------------- */
     function hasActiveFilters() {
-      return ui.urgencyFilter !== 'all' || ui.trackFilter !== 'all' || ui.timeframeFilter !== 'all';
+      return ui.timeframeFilter !== 'all' || ui.criticalOnly || ui.trackFilter !== 'all';
     }
 
-    // Pool used for populating dropdowns: active tasks only unless "Show Completed" is enabled
+    // Pool used for populating filters: active tasks only unless "Show Completed" is enabled
     function getDropdownSourceTasks() {
       return ui.showCompleted ? tasks : tasks.filter(t => !t.done);
+    }
+
+    function compareBySchedule(a, b) {
+      const rankA = TIMEFRAME_RANK[getEffectiveTimeframe(a)] ?? 6;
+      const rankB = TIMEFRAME_RANK[getEffectiveTimeframe(b)] ?? 6;
+      if (rankA !== rankB) return rankA - rankB;
+      if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      if (a.dueDate) return -1;
+      if (b.dueDate) return 1;
+      return (b.critical ? 1 : 0) - (a.critical ? 1 : 0);
     }
 
     function getFilteredTasks() {
       const filtered = tasks.filter(t => {
         if (!ui.showCompleted && t.done) return false;
-        if (ui.urgencyFilter !== 'all' && t.urgency !== ui.urgencyFilter) return false;
+        if (ui.criticalOnly && !t.critical) return false;
         if (ui.trackFilter !== 'all' && (t.track || 'General') !== ui.trackFilter) return false;
         if (ui.timeframeFilter !== 'all' && getEffectiveTimeframe(t) !== ui.timeframeFilter) return false;
         return true;
       });
 
-      if (ui.sortOrder === 'urgency') {
-        return [...filtered].sort((a, b) => {
-          if (a.done !== b.done) return a.done ? 1 : -1;
-          return (URGENCY_RANK[a.urgency] ?? 1) - (URGENCY_RANK[b.urgency] ?? 1);
-        });
-      }
-
       if (ui.sortOrder === 'timeframe') {
         return [...filtered].sort((a, b) => {
           if (a.done !== b.done) return a.done ? 1 : -1;
-          const rankA = TIMEFRAME_RANK[getEffectiveTimeframe(a)] ?? 6;
-          const rankB = TIMEFRAME_RANK[getEffectiveTimeframe(b)] ?? 6;
-          if (rankA !== rankB) return rankA - rankB;
-          // Within same bucket, earlier due dates first
-          if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
-          if (a.dueDate) return -1;
-          if (b.dueDate) return 1;
-          return (URGENCY_RANK[a.urgency] ?? 1) - (URGENCY_RANK[b.urgency] ?? 1);
+          return compareBySchedule(a, b);
+        });
+      }
+
+      if (ui.sortOrder === 'critical') {
+        return [...filtered].sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          if (Boolean(a.critical) !== Boolean(b.critical)) return a.critical ? -1 : 1;
+          return compareBySchedule(a, b);
         });
       }
 
@@ -1802,18 +1788,48 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         ? 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-surface text-ink shadow-sm'
         : 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-ink-muted hover:text-ink';
 
-      // Urgency pills
-      const urgEl = document.getElementById('urgency-filters');
-      urgEl.innerHTML = `<span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">Urgency:</span>` +
-        URGENCIES.map(u => {
-          const active = ui.urgencyFilter === u.id;
-          return `<button type="button" data-urgency="${u.id}" aria-pressed="${active}" class="px-2.5 py-1 text-xs font-medium rounded-full border transition ${
-            active ? 'bg-ink text-white border-ink' : 'bg-surface text-ink-muted border-hairline hover:text-ink'
-          }">${u.label}</button>`;
+      // Active-aware source pool for filters (never polluted by hidden completed tasks!)
+      const pool = getDropdownSourceTasks();
+
+      // Unified When pill bar (chronological, active-only buckets with counts)
+      const tfCounts = new Map();
+      pool.forEach(t => {
+        const bucket = getEffectiveTimeframe(t);
+        if (bucket) tfCounts.set(bucket, (tfCounts.get(bucket) || 0) + 1);
+      });
+      if (ui.timeframeFilter !== 'all' && !tfCounts.has(ui.timeframeFilter)) ui.timeframeFilter = 'all';
+
+      const whenEl = document.getElementById('when-filters');
+      const whenPills = [
+        { id: 'all', label: 'All', count: null },
+        ...TIMEFRAME_BUCKETS.filter(b => tfCounts.has(b.id)).map(b => ({ id: b.id, label: b.label, count: tfCounts.get(b.id) }))
+      ];
+      whenEl.innerHTML = `<span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle mr-1">When:</span>` +
+        whenPills.map(p => {
+          const active = ui.timeframeFilter === p.id;
+          const isOverdue = p.id === 'overdue';
+          let cls = 'bg-surface text-ink-muted border-hairline hover:text-ink';
+          if (active) {
+            cls = isOverdue ? 'bg-terracotta text-white border-terracotta' : 'bg-ink text-white border-ink';
+          } else if (isOverdue) {
+            cls = 'bg-terracotta-soft text-terracotta border-terracotta-border hover:bg-[#fae2e0]';
+          }
+          const labelText = p.count !== null ? `${p.label} (${p.count})` : p.label;
+          return `<button type="button" data-when="${p.id}" aria-pressed="${active}" class="px-2.5 py-1 text-xs font-medium rounded-full border transition ${cls}">${escapeHtml(labelText)}</button>`;
         }).join('');
 
-      // Active-aware source pool for dropdowns (never polluted by hidden completed tasks!)
-      const pool = getDropdownSourceTasks();
+      // Critical / Hard Deadline toggle pill (independent of When)
+      const criticalCount = pool.filter(t => t.critical).length;
+      if (ui.criticalOnly && criticalCount === 0) ui.criticalOnly = false;
+      const critBtn = document.getElementById('critical-filter-btn');
+      critBtn.classList.toggle('hidden', criticalCount === 0 && !ui.criticalOnly);
+      critBtn.setAttribute('aria-pressed', String(ui.criticalOnly));
+      critBtn.className = `${criticalCount === 0 && !ui.criticalOnly ? 'hidden ' : ''}inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition ${
+        ui.criticalOnly
+          ? 'bg-terracotta text-white border-terracotta'
+          : 'bg-terracotta-soft/70 text-terracotta border-terracotta-border hover:bg-terracotta-soft'
+      }`;
+      critBtn.textContent = `⚑ Critical (${criticalCount})`;
 
       // Dynamic Tracks with counts
       const trackCounts = new Map();
@@ -1831,20 +1847,6 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       const activeTracks = Array.from(new Set(tasks.filter(t => !t.done).map(t => t.track || 'General'))).sort((a, b) => a.localeCompare(b));
       const trackDatalist = document.getElementById('track-suggestions');
       trackDatalist.innerHTML = activeTracks.map(tr => `<option value="${escapeHtml(tr)}"></option>`).join('');
-
-      // Canonical Timeframes with counts (chronological, active-only unless Show Completed is on)
-      const tfCounts = new Map();
-      pool.forEach(t => {
-        const bucket = getEffectiveTimeframe(t);
-        if (bucket) tfCounts.set(bucket, (tfCounts.get(bucket) || 0) + 1);
-      });
-      const tfSel = document.getElementById('timeframe-filter');
-      if (ui.timeframeFilter !== 'all' && !tfCounts.has(ui.timeframeFilter)) ui.timeframeFilter = 'all';
-      tfSel.innerHTML = `<option value="all">All Timeframes</option>` +
-        TIMEFRAME_BUCKETS
-          .filter(b => tfCounts.has(b.id))
-          .map(b => `<option value="${b.id}" ${b.id === ui.timeframeFilter ? 'selected' : ''}>${escapeHtml(b.label)} (${tfCounts.get(b.id)})</option>`)
-          .join('');
 
       // Reset filters button visibility
       document.getElementById('reset-filters-btn').classList.toggle('hidden', !hasActiveFilters());
@@ -1891,11 +1893,11 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       const isOpen = Boolean(ui.expanded[task.id]);
       const steps = task.microsteps || [];
       const doneSteps = steps.filter(s => s.done).length;
-      const urg = urgencyBadge(task.urgency);
       const ctx = task.context || {};
       const isChunking = ui.chunkingId === task.id;
       const showDeleteConfirm = ui.deleteConfirmId === task.id;
       const stepDraftValue = ui.stepDrafts[task.id] || '';
+      const criticalAccent = task.critical && !task.done ? 'border-l-[3px] border-l-terracotta' : '';
 
       const detailsHtml = (ctx.details || []).length ? `
         <div class="grid grid-cols-1 gap-1.5 bg-canvas/80 border border-hairline/80 rounded-xl p-2.5">
@@ -1957,7 +1959,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       return `
         <article
           data-task-id="${escapeHtml(task.id)}"
-          class="task-card bg-surface border border-hairline rounded-2xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#CDD3DC] transition ${task.done ? 'opacity-75' : ''}"
+          class="task-card bg-surface border border-hairline ${criticalAccent} rounded-2xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#CDD3DC] transition ${task.done ? 'opacity-75' : ''}"
         >
           <!-- Collapsed Header (Drag Handle Zone) -->
           <div data-card-header="true" class="p-3.5 flex items-start gap-2.5 cursor-grab active:cursor-grabbing">
@@ -1989,8 +1991,8 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
 
               <!-- Metadata Pills -->
               <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                ${task.critical ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-terracotta-soft text-terracotta border border-terracotta-border" title="Critical / Hard Deadline">⚑ Critical</span>` : ''}
                 ${task.estimate ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-canvas text-ink-muted border border-hairline">${escapeHtml(task.estimate)}</span>` : ''}
-                <span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${urg.cls}">${urg.label}</span>
                 ${renderSchedulePills(task)}
                 ${task.track ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${getTrackClasses(task.track)}">${escapeHtml(task.track)}</span>` : ''}
                 ${steps.length > 0 ? `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full ${doneSteps === steps.length ? 'bg-sage-soft text-sage' : 'bg-canvas text-ink-subtle'}">${doneSteps}/${steps.length}</span>` : ''}
@@ -2052,6 +2054,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
                   </div>
 
                   <div class="flex items-center gap-2.5">
+                    <button type="button" data-action="toggle-critical" title="Toggle Critical / Hard Deadline flag" class="text-xs font-medium transition ${
+                      task.critical ? 'text-terracotta font-semibold' : 'text-ink-subtle hover:text-terracotta'
+                    }">⚑ ${task.critical ? 'Critical' : 'Flag Critical'}</button>
                     <button type="button" data-action="edit-task" class="text-xs font-medium text-ink-muted hover:text-ink transition">Edit</button>
                     ${showDeleteConfirm ? `
                       <span class="text-xs text-terracotta">Delete?</span>
@@ -2261,7 +2266,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       document.getElementById('tf-id').value = task ? task.id : '';
       document.getElementById('tf-title').value = task ? task.title : '';
       document.getElementById('tf-lane').value = task ? task.lane : 'quick_win';
-      document.getElementById('tf-urgency').value = task ? task.urgency : 'soon';
+      document.getElementById('tf-critical').checked = Boolean(task?.critical);
       document.getElementById('tf-track').value = task ? (task.track || '') : '';
       document.getElementById('tf-estimate').value = task ? (task.estimate || '') : '';
       document.getElementById('tf-timeframe').value = task ? (task.timeframe || '') : '';
@@ -2311,9 +2316,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     }
 
     function resetAllFilters() {
-      ui.urgencyFilter = 'all';
-      ui.trackFilter = 'all';
       ui.timeframeFilter = 'all';
+      ui.criticalOnly = false;
+      ui.trackFilter = 'all';
       render();
     }
 
@@ -2374,15 +2379,19 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     });
     document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
 
-    document.getElementById('urgency-filters').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-urgency]');
+    document.getElementById('when-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-when]');
       if (!btn) return;
-      ui.urgencyFilter = btn.dataset.urgency;
+      ui.timeframeFilter = btn.dataset.when;
+      render();
+    });
+
+    document.getElementById('critical-filter-btn').addEventListener('click', () => {
+      ui.criticalOnly = !ui.criticalOnly;
       render();
     });
 
     document.getElementById('track-filter').addEventListener('change', (e) => { ui.trackFilter = e.target.value; render(); });
-    document.getElementById('timeframe-filter').addEventListener('change', (e) => { ui.timeframeFilter = e.target.value; render(); });
     document.getElementById('sort-order').addEventListener('change', (e) => { ui.sortOrder = e.target.value; render(); });
     document.getElementById('reset-filters-btn').addEventListener('click', resetAllFilters);
     document.getElementById('toggle-show-completed').addEventListener('change', (e) => { ui.showCompleted = e.target.checked; render(); });
@@ -2518,6 +2527,11 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         }
       } else if (action === 'chunk-smaller') {
         chunkTaskSmaller(taskId);
+      } else if (action === 'toggle-critical') {
+        task.critical = !task.critical;
+        saveTasks(true);
+        render();
+        showToast(task.critical ? 'Marked Critical / Hard Deadline' : 'Removed Critical flag');
       } else if (action === 'edit-task') {
         openTaskModal(task);
       } else if (action === 'ask-delete') {
@@ -2732,7 +2746,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         id: id || uid('task'),
         title,
         lane: document.getElementById('tf-lane').value,
-        urgency: document.getElementById('tf-urgency').value,
+        critical: document.getElementById('tf-critical').checked,
         track: document.getElementById('tf-track').value.trim() || 'General',
         estimate: document.getElementById('tf-estimate').value.trim(),
         timeframe: document.getElementById('tf-timeframe').value,
@@ -2806,19 +2820,19 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       const prompt = `Export a JSON array of tasks for my Life-Ops Board following this exact schema.
 Today's date is ${todayIso}.
 
-FIXED ENUMS (must match exactly):
+FIXED ENUMS (ONLY 2 FIELDS — must match exact lowercase strings):
 - "lane":
   - "quick_win" = low friction / easy start
   - "medium" = mild resistance / focused effort
   - "scary" = intimidating / high dread
   - "parked" = blocked on an external event or intentionally deferred for later
-- "urgency": "urgent" | "soon" | "flexible"
 - "timeframe": "" | "today" | "this_week" | "next_week" | "later" | "waiting"
   (NEVER put free-form date ranges or notes inside "timeframe". Use "dueDate" and "scheduleNote" instead.)
 
-SCHEDULING & METADATA FIELDS:
-- "dueDate": optional ISO date "YYYY-MM-DD" (preferred whenever there is a real deadline; the board auto-computes Overdue / Today / This Week / Next Week / Later from today's date ${todayIso}). Use "" if no specific date.
+SCHEDULING, STAKES & METADATA FIELDS:
+- "dueDate": optional ISO date "YYYY-MM-DD" (preferred whenever there is a real deadline; the board auto-rolls the When pill through Later -> Next Week -> This Week -> Today -> Overdue from today's date ${todayIso}). Use "" if no specific date.
 - "scheduleNote": optional short human note or trigger condition (e.g., "Once Apostille arrives", "Before ABH submission"). Use "" if not needed.
+- "critical": boolean (optional, default false). Set true ONLY for high-stakes / hard-deadline tasks that are very important not to forget on time — completely independent of when they are due.
 - "id": stable kebab-case slug (used to refresh existing cards on future imports without losing checkmarks)
 ${trackLine}
 - "estimate": human duration (e.g., "5 min", "30 min", "2 hrs")
@@ -2831,10 +2845,10 @@ JSON Schema:
     "id": "stable-kebab-slug",
     "title": "Concrete, actionable task title",
     "lane": "quick_win | medium | scary | parked",
-    "urgency": "urgent | soon | flexible",
     "timeframe": "today | this_week | next_week | later | waiting",
     "dueDate": "YYYY-MM-DD or empty string",
     "scheduleNote": "Optional trigger or window note, or empty string",
+    "critical": false,
     "track": "Track Name",
     "estimate": "15 min",
     "done": false,
