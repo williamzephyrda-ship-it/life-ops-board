@@ -594,6 +594,7 @@
       { id: 'waiting', label: 'Waiting' }
     ];
     const VALID_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week', 'later', 'waiting']);
+    const ROLLING_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week']);
     const TIMEFRAME_RANK = { overdue: 0, today: 1, this_week: 2, next_week: 3, later: 4, waiting: 5, '': 6 };
 
     // Curated soft palettes for deterministic custom track auto-coloring
@@ -645,6 +646,7 @@
       stepDrafts: {} // preserves unsaved "+ Add step..." input text across re-renders
     };
 
+    let lastRenderedDay = '';
     const copyRegistry = new Map();
     let copyIdx = 0;
     let autoSyncTimer = null;
@@ -742,15 +744,42 @@
       return 'later';
     }
 
+    function getBucketFromRelativeTimeframe(timeframe, setAtIso) {
+      if (!ROLLING_MANUAL_TIMEFRAMES.has(timeframe) || !setAtIso) return timeframe;
+      const daysUntilSet = getDaysUntil(setAtIso);
+      if (daysUntilSet === null) return timeframe;
+      const elapsed = Math.max(0, -daysUntilSet);
+      if (timeframe === 'today') return elapsed >= 1 ? 'overdue' : 'today';
+      if (timeframe === 'this_week') return elapsed > 7 ? 'overdue' : 'this_week';
+      if (timeframe === 'next_week') {
+        if (elapsed > 14) return 'overdue';
+        if (elapsed >= 7) return 'this_week';
+        return 'next_week';
+      }
+      return timeframe;
+    }
+
     function getEffectiveTimeframe(task) {
       if (task.dueDate) {
         const computed = getBucketFromDueDate(task.dueDate);
         if (computed) return computed;
       }
       if (task.timeframe && VALID_MANUAL_TIMEFRAMES.has(task.timeframe)) {
-        return task.timeframe;
+        return getBucketFromRelativeTimeframe(task.timeframe, task.timeframeSetAt);
       }
       return '';
+    }
+
+    function anchorUnstampedRelativeTasks(triggerSync = false) {
+      const todayIso = getTodayIsoString();
+      let changed = false;
+      tasks.forEach(t => {
+        if (!t.done && !t.dueDate && ROLLING_MANUAL_TIMEFRAMES.has(t.timeframe) && !t.timeframeSetAt) {
+          t.timeframeSetAt = todayIso;
+          changed = true;
+        }
+      });
+      if (changed) saveTasks(triggerSync);
     }
 
     function getTimeframeLabel(bucketId) {
@@ -929,12 +958,17 @@
             .filter(c => c.text)
         : [];
 
+      const timeframeSetAt = (!sched.dueDate && ROLLING_MANUAL_TIMEFRAMES.has(sched.timeframe) && parseLocalIsoDate(raw?.timeframeSetAt))
+        ? String(raw.timeframeSetAt).trim()
+        : '';
+
       return {
         id: raw?.id ? String(raw.id).trim() : uid('task'),
         title: String(raw?.title || 'Untitled Task').trim(),
         lane,
         critical,
         timeframe: sched.timeframe,
+        timeframeSetAt,
         dueDate: sched.dueDate,
         scheduleNote: sched.scheduleNote,
         track: String(raw?.track || 'General').trim(),
@@ -1001,14 +1035,26 @@
           String(incRaw?.urgency || '').toLowerCase().trim() === 'urgent';
         const mergedCritical = hasIncomingCritical ? inc.critical : Boolean(target.critical);
 
+        const nextTimeframe = inc.timeframe !== '' ? inc.timeframe : target.timeframe;
+        const nextDueDate = inc.dueDate !== '' ? inc.dueDate : (target.dueDate || '');
+        let nextTimeframeSetAt = '';
+        if (!nextDueDate && ROLLING_MANUAL_TIMEFRAMES.has(nextTimeframe)) {
+          if (inc.timeframe !== '' && inc.timeframe !== target.timeframe) {
+            nextTimeframeSetAt = inc.timeframeSetAt || getTodayIsoString();
+          } else {
+            nextTimeframeSetAt = target.timeframeSetAt || inc.timeframeSetAt || getTodayIsoString();
+          }
+        }
+
         const updatedTask = {
           ...target,
           id: target.id,
           title: inc.title || target.title,
           lane: inc.lane || target.lane,
           critical: mergedCritical,
-          timeframe: inc.timeframe !== '' ? inc.timeframe : target.timeframe,
-          dueDate: inc.dueDate !== '' ? inc.dueDate : (target.dueDate || ''),
+          timeframe: nextTimeframe,
+          timeframeSetAt: nextTimeframeSetAt,
+          dueDate: nextDueDate,
           scheduleNote: inc.scheduleNote !== '' ? inc.scheduleNote : (target.scheduleNote || ''),
           track: inc.track || target.track,
           estimate: inc.estimate !== '' ? inc.estimate : target.estimate,
@@ -1352,12 +1398,14 @@
           syncMeta.lastSyncedHash = remote.hash;
           saveSyncMeta();
           updateSyncPill('synced');
+          anchorUnstampedRelativeTasks(true);
           return;
         }
 
         // 2. Fresh/empty local board with no pending edits -> pull cleanly
         if (tasks.length === 0 && !syncMeta.dirty && remote.tasks.length > 0) {
           adoptRemoteState(remote);
+          anchorUnstampedRelativeTasks(true);
           showToast('Loaded tasks from private Gist');
           return;
         }
@@ -1368,6 +1416,7 @@
             ? remote.hash !== syncMeta.lastSyncedHash
             : remote.tasks.length > 0;
           if (!remoteChanged) {
+            anchorUnstampedRelativeTasks(false);
             await pushToGist(true);
           } else {
             showConflictBanner(remote);
@@ -1385,6 +1434,7 @@
 
         // 5. Remote is newer and local has no unsynced changes -> safe to pull
         adoptRemoteState(remote);
+        anchorUnstampedRelativeTasks(true);
       } catch (err) {
         updateSyncPill('error', 'Offline / Sync Err');
       }
@@ -1870,20 +1920,25 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-canvas text-ink-muted border border-hairline">${escapeHtml(task.scheduleNote)}</span>`);
         }
       } else if (effBucket || task.scheduleNote) {
-        const bucketLabel = effBucket === 'waiting' ? 'Waiting' : getTimeframeLabel(effBucket);
-        let combined = task.scheduleNote || bucketLabel;
-        if (bucketLabel && task.scheduleNote) {
-          const noteStartsWithBucket = task.scheduleNote.toLowerCase().startsWith(bucketLabel.toLowerCase());
-          combined = (effBucket === 'later' || noteStartsWithBucket)
-            ? task.scheduleNote
-            : `${bucketLabel} · ${task.scheduleNote}`;
+        if (!task.done && effBucket === 'overdue') {
+          const detail = task.scheduleNote || (task.timeframeSetAt ? `Set ${formatShortDate(task.timeframeSetAt)}` : 'Past window');
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-terracotta-soft text-terracotta border border-terracotta-border">Overdue &middot; ${escapeHtml(detail)}</span>`);
+        } else {
+          const bucketLabel = effBucket === 'waiting' ? 'Waiting' : getTimeframeLabel(effBucket);
+          let combined = task.scheduleNote || bucketLabel;
+          if (bucketLabel && task.scheduleNote) {
+            const noteStartsWithBucket = task.scheduleNote.toLowerCase().startsWith(bucketLabel.toLowerCase());
+            combined = (effBucket === 'later' || noteStartsWithBucket)
+              ? task.scheduleNote
+              : `${bucketLabel} · ${task.scheduleNote}`;
+          }
+          const cls = effBucket === 'waiting'
+            ? 'bg-slatecalm-soft text-slatecalm border-slatecalm-border'
+            : (effBucket === 'today'
+                ? 'bg-amberwarm-soft text-amberwarm border-amberwarm-border'
+                : 'bg-[#F2F4F7] text-ink-muted border-hairline');
+          pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${cls}">${escapeHtml(combined)}</span>`);
         }
-        const cls = effBucket === 'waiting'
-          ? 'bg-slatecalm-soft text-slatecalm border-slatecalm-border'
-          : (effBucket === 'today'
-              ? 'bg-amberwarm-soft text-amberwarm border-amberwarm-border'
-              : 'bg-[#F2F4F7] text-ink-muted border-hairline');
-        pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full border ${cls}">${escapeHtml(combined)}</span>`);
       }
 
       return pills.join('');
@@ -2127,6 +2182,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     }
 
     function render(focusStepTaskId = null) {
+      lastRenderedDay = getTodayIsoString();
       captureStepInputDrafts();
       copyRegistry.clear();
       copyIdx = 0;
@@ -2246,7 +2302,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       if (focusLabel) wrapper.querySelector('[data-cb-label]').focus();
     }
 
-    function syncDueDateBucketHint() {
+    function syncDueDateBucketHint(editingTask = null) {
       const dueVal = document.getElementById('tf-duedate').value;
       const hint = document.getElementById('tf-timeframe-auto-hint');
       const tfSel = document.getElementById('tf-timeframe');
@@ -2255,6 +2311,13 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         hint.textContent = `Auto from due date: ${getTimeframeLabel(bucket)}`;
         hint.classList.remove('hidden');
         tfSel.classList.add('opacity-60');
+      } else if (
+        editingTask && !editingTask.dueDate && editingTask.timeframeSetAt &&
+        getEffectiveTimeframe(editingTask) !== editingTask.timeframe
+      ) {
+        hint.textContent = `Rolled to ${getTimeframeLabel(getEffectiveTimeframe(editingTask))} (set ${formatShortDate(editingTask.timeframeSetAt)}). Saving resets window to today.`;
+        hint.classList.remove('hidden');
+        tfSel.classList.remove('opacity-60');
       } else {
         hint.classList.add('hidden');
         tfSel.classList.remove('opacity-60');
@@ -2269,10 +2332,11 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
       document.getElementById('tf-critical').checked = Boolean(task?.critical);
       document.getElementById('tf-track').value = task ? (task.track || '') : '';
       document.getElementById('tf-estimate').value = task ? (task.estimate || '') : '';
-      document.getElementById('tf-timeframe').value = task ? (task.timeframe || '') : '';
+      const modalBucket = task ? (VALID_MANUAL_TIMEFRAMES.has(getEffectiveTimeframe(task)) && !task.dueDate ? getEffectiveTimeframe(task) : (task.timeframe || '')) : '';
+      document.getElementById('tf-timeframe').value = modalBucket;
       document.getElementById('tf-duedate').value = task ? (task.dueDate || '') : '';
       document.getElementById('tf-schedulenote').value = task ? (task.scheduleNote || '') : '';
-      syncDueDateBucketHint();
+      syncDueDateBucketHint(task);
 
       const ctx = task?.context || {};
       document.getElementById('tf-summary').value = ctx.summary || '';
@@ -2741,6 +2805,8 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         .split('\n').map(l => l.trim()).filter(Boolean);
 
       const rawDueDate = document.getElementById('tf-duedate').value.trim();
+      const cleanDueDate = parseLocalIsoDate(rawDueDate) ? rawDueDate : '';
+      const selectedTimeframe = document.getElementById('tf-timeframe').value;
 
       const payload = {
         id: id || uid('task'),
@@ -2749,8 +2815,9 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
         critical: document.getElementById('tf-critical').checked,
         track: document.getElementById('tf-track').value.trim() || 'General',
         estimate: document.getElementById('tf-estimate').value.trim(),
-        timeframe: document.getElementById('tf-timeframe').value,
-        dueDate: parseLocalIsoDate(rawDueDate) ? rawDueDate : '',
+        timeframe: selectedTimeframe,
+        timeframeSetAt: (!cleanDueDate && ROLLING_MANUAL_TIMEFRAMES.has(selectedTimeframe)) ? getTodayIsoString() : '',
+        dueDate: cleanDueDate,
         scheduleNote: document.getElementById('tf-schedulenote').value.trim(),
         done: false,
         context: {
@@ -2767,6 +2834,16 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           const prevSteps = existing.microsteps || [];
           const prevDoneByText = new Map(prevSteps.map(s => [s.text.toLowerCase().trim(), s.done]));
           payload.done = existing.done;
+          // Preserve existing rollover anchor if user kept the same un-rolled bucket
+          if (
+            !cleanDueDate &&
+            ROLLING_MANUAL_TIMEFRAMES.has(selectedTimeframe) &&
+            selectedTimeframe === existing.timeframe &&
+            getEffectiveTimeframe(existing) === existing.timeframe &&
+            existing.timeframeSetAt
+          ) {
+            payload.timeframeSetAt = existing.timeframeSetAt;
+          }
           payload.microsteps = rawSteps.map((text, idx) => {
             const norm = text.toLowerCase().trim();
             if (prevDoneByText.has(norm)) return { text, done: Boolean(prevDoneByText.get(norm)) };
@@ -2885,7 +2962,14 @@ Output ONLY valid JSON.`;
         if (!Array.isArray(arr)) throw new Error('Expected a JSON array [...] or { "tasks": [...] }');
 
         const mode = document.querySelector('input[name="import-mode"]:checked')?.value || 'merge_update';
-        const normalized = arr.filter(x => x && x.title).map(normalizeTask);
+        const todayIso = getTodayIsoString();
+        const normalized = arr.filter(x => x && x.title).map(rawItem => {
+          const t = normalizeTask(rawItem);
+          if (!t.dueDate && ROLLING_MANUAL_TIMEFRAMES.has(t.timeframe) && !t.timeframeSetAt) {
+            t.timeframeSetAt = todayIso;
+          }
+          return t;
+        });
 
         let toastMsg = '';
         if (mode === 'replace') {
@@ -2994,9 +3078,24 @@ Output ONLY valid JSON.`;
       showToast('Board cleared');
     });
 
-    /* -------------------- Init -------------------- */
+    /* -------------------- Init & Live Calendar Rollover -------------------- */
+    function refreshIfDayChanged() {
+      if (lastRenderedDay && getTodayIsoString() !== lastRenderedDay) {
+        render();
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshIfDayChanged();
+    });
+    window.addEventListener('focus', refreshIfDayChanged);
+    setInterval(refreshIfDayChanged, 60000);
+
     window.addEventListener('DOMContentLoaded', () => {
       loadLocal();
+      if (!settings.githubToken || !settings.gistId || !settings.autoSync) {
+        anchorUnstampedRelativeTasks(false);
+      }
       render();
       reconcileGistOnStartup();
     });
