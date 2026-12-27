@@ -289,7 +289,6 @@
               <option value="this_week">This Week</option>
               <option value="next_week">Next Week</option>
               <option value="later">Later</option>
-              <option value="waiting">Waiting / Triggered</option>
             </select>
             <p id="tf-timeframe-auto-hint" class="hidden text-[11px] text-sage mt-1"></p>
           </div>
@@ -584,18 +583,17 @@
       { id: 'parked', label: 'Parked / Waiting', subtitle: 'Blocked or deferred for later', dot: 'bg-slatecalm', headerBg: 'bg-slatecalm-soft/80 border-slatecalm-border', titleColor: 'text-slatecalm' }
     ];
 
-    // Canonical When / Timeframe Buckets (in chronological order)
+    // Canonical When / Timeframe Buckets (pure time, chronological order)
     const TIMEFRAME_BUCKETS = [
       { id: 'overdue', label: 'Overdue' },
       { id: 'today', label: 'Today' },
       { id: 'this_week', label: 'This Week' },
       { id: 'next_week', label: 'Next Week' },
-      { id: 'later', label: 'Later' },
-      { id: 'waiting', label: 'Waiting' }
+      { id: 'later', label: 'Later' }
     ];
-    const VALID_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week', 'later', 'waiting']);
+    const VALID_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week', 'later']);
     const ROLLING_MANUAL_TIMEFRAMES = new Set(['today', 'this_week', 'next_week']);
-    const TIMEFRAME_RANK = { overdue: 0, today: 1, this_week: 2, next_week: 3, later: 4, waiting: 5, '': 6 };
+    const TIMEFRAME_RANK = { overdue: 0, today: 1, this_week: 2, next_week: 3, later: 4, '': 5 };
 
     // Curated soft palettes for deterministic custom track auto-coloring
     const TRACK_PALETTES = [
@@ -827,7 +825,7 @@
         return { timeframe: 'later', dueDate, scheduleNote };
       }
       if (/^(waiting|waiting\s*\/?\s*triggered|blocked|parked|on\s+hold|pending)$/.test(lower)) {
-        return { timeframe: 'waiting', dueDate, scheduleNote };
+        return { timeframe: '', dueDate, scheduleNote };
       }
 
       // Compound or descriptive legacy strings: assign canonical bucket + preserve descriptive detail in scheduleNote
@@ -844,7 +842,7 @@
         bucket = 'next_week';
         extractedNote = tfRaw.replace(/^next\s+week\s*[-–—/:(]*\s*/i, '').replace(/\)$/, '').trim();
       } else if (/^(once|after|when|waiting|blocked|pending|parked)\b/.test(lower) || /\bwaiting\s+(on|for)\b/.test(lower)) {
-        bucket = 'waiting';
+        bucket = '';
       }
 
       if (!scheduleNote && extractedNote) {
@@ -1752,8 +1750,8 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
     }
 
     function compareBySchedule(a, b) {
-      const rankA = TIMEFRAME_RANK[getEffectiveTimeframe(a)] ?? 6;
-      const rankB = TIMEFRAME_RANK[getEffectiveTimeframe(b)] ?? 6;
+      const rankA = TIMEFRAME_RANK[getEffectiveTimeframe(a)] ?? 5;
+      const rankB = TIMEFRAME_RANK[getEffectiveTimeframe(b)] ?? 5;
       if (rankA !== rankB) return rankA - rankB;
       if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
       if (a.dueDate) return -1;
@@ -1924,7 +1922,7 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
           const detail = task.scheduleNote || (task.timeframeSetAt ? `Set ${formatShortDate(task.timeframeSetAt)}` : 'Past window');
           pills.push(`<span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-terracotta-soft text-terracotta border border-terracotta-border">Overdue &middot; ${escapeHtml(detail)}</span>`);
         } else {
-          const bucketLabel = effBucket === 'waiting' ? 'Waiting' : getTimeframeLabel(effBucket);
+          const bucketLabel = getTimeframeLabel(effBucket);
           let combined = task.scheduleNote || bucketLabel;
           if (bucketLabel && task.scheduleNote) {
             const noteStartsWithBucket = task.scheduleNote.toLowerCase().startsWith(bucketLabel.toLowerCase());
@@ -1932,7 +1930,8 @@ Return ONLY a JSON array of strings, e.g. ["Step 1", "Step 2", "Step 3"]. No mar
               ? task.scheduleNote
               : `${bucketLabel} · ${task.scheduleNote}`;
           }
-          const cls = effBucket === 'waiting'
+          const isParkedNote = !effBucket && task.lane === 'parked';
+          const cls = isParkedNote
             ? 'bg-slatecalm-soft text-slatecalm border-slatecalm-border'
             : (effBucket === 'today'
                 ? 'bg-amberwarm-soft text-amberwarm border-amberwarm-border'
@@ -2903,8 +2902,8 @@ FIXED ENUMS (ONLY 2 FIELDS — must match exact lowercase strings):
   - "medium" = mild resistance / focused effort
   - "scary" = intimidating / high dread
   - "parked" = blocked on an external event or intentionally deferred for later
-- "timeframe": "" | "today" | "this_week" | "next_week" | "later" | "waiting"
-  (NEVER put free-form date ranges or notes inside "timeframe". Use "dueDate" and "scheduleNote" instead.)
+- "timeframe": "" | "today" | "this_week" | "next_week" | "later"
+  (Pure time only — NEVER put free-form date ranges or trigger notes inside "timeframe". Use "dueDate" and "scheduleNote" instead. For blocked/waiting tasks, put them in "lane": "parked", set "timeframe": "", and write the trigger in "scheduleNote".)
 
 SCHEDULING, STAKES & METADATA FIELDS:
 - "dueDate": optional ISO date "YYYY-MM-DD" (preferred whenever there is a real deadline; the board auto-rolls the When pill through Later -> Next Week -> This Week -> Today -> Overdue from today's date ${todayIso}). Use "" if no specific date.
@@ -2922,7 +2921,7 @@ JSON Schema:
     "id": "stable-kebab-slug",
     "title": "Concrete, actionable task title",
     "lane": "quick_win | medium | scary | parked",
-    "timeframe": "today | this_week | next_week | later | waiting",
+    "timeframe": "today | this_week | next_week | later | empty string",
     "dueDate": "YYYY-MM-DD or empty string",
     "scheduleNote": "Optional trigger or window note, or empty string",
     "critical": false,

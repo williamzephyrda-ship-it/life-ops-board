@@ -10,7 +10,7 @@ Traditional Kanban boards organize work by workflow stage (*To Do / Doing / Done
 
 Life-Ops Board keeps every dimension strictly orthogonal—no overlapping urgency vs. timeframe filters:
 1. **Friction & Status Lanes (`lane`)**: Lanes 1–3 group actionable tasks strictly by *how much activation energy or emotional discomfort it takes to start* (`quick_win`, `medium`, `scary`), while Lane 4 (`parked`) holds tasks blocked on external events or intentionally deferred for later.
-2. **One Unified `When` Timeline (`dueDate` + `timeframe` + `scheduleNote`)**: A single active-only pill bar (`All`, `Overdue`, `Today`, `This Week`, `Next Week`, `Later`, `Waiting`) handles timing, with `dueDate` automatically rolling tasks forward as days pass.
+2. **One Unified `When` Timeline (`dueDate` + `timeframe` + `scheduleNote`)**: A single active-only pure-time pill bar (`All`, `Overdue`, `Today`, `This Week`, `Next Week`, `Later`) handles timing, with both exact `dueDate` values and relative buckets (`Today` / `This Week` / `Next Week`) automatically rolling forward as days pass. Waiting/blocked triggers live in `scheduleNote` on cards in `Parked / Waiting`.
 3. **Optional `critical` Flag (Stakes, Independent of Timing)**: A simple boolean flag (`⚑ Critical / Hard Deadline`) highlights tasks that must not slip or be forgotten on time—even when their due date is weeks away.
 4. **One-Stop Execution Drawers (`context`)**: Clicking a card expands everything needed to execute immediately—why the task matters, gotchas/boundaries, 1-click copyable phone numbers/IDs/addresses, call questions, ready-to-copy email/letter drafts, and tiny starter micro-steps.
 
@@ -33,7 +33,7 @@ Only **two** fields (`lane` and `timeframe`) use fixed enums so lanes and filter
 | Field | Type | Allowed Values | How to Assign |
 | :--- | :--- | :--- | :--- |
 | `lane` | `string` | `"quick_win"` \| `"medium"` \| `"scary"` \| `"parked"` | Lanes 1–3 classify **actionable tasks by emotional friction / startup dread** (not deadline). Lane 4 is for **blocked or deferred tasks**:<br>• `"quick_win"`: Low friction, clear action, easy start (e.g., 5–15 min email or form check).<br>• `"medium"`: Moderate effort or mild resistance (e.g., preparing logistics, 30–60 min advisor call).<br>• `"scary"`: High dread, high stakes, intimidating phone call, or strict legal/bureaucratic protocol.<br>• `"parked"`: Blocked on an external event/person (e.g., waiting for a document, reply, or transfer) or intentionally deferred for later. *(Legacy `"bandwidth"` values auto-migrate to `"parked"` on load/import.)* |
-| `timeframe` | `string` | `""` \| `"today"` \| `"this_week"` \| `"next_week"` \| `"later"` \| `"waiting"` | Canonical **When** pill bucket only. **Never put free-form date ranges or trigger phrases here**—put those in `dueDate` and `scheduleNote`.<br>• If `dueDate` is provided, the board automatically computes and rolls the task through `Overdue` → `Today` → `This Week` → `Next Week` → `Later` as the calendar advances (you may leave `timeframe: ""` when `dueDate` is set).<br>• Even without a `dueDate`, relative buckets (`"today"`, `"this_week"`, `"next_week"`) are automatically anchored to the date set (`timeframeSetAt`) and roll forward as days pass (`Next Week` → `This Week` after 7 days → `Overdue` after 14 days; `This Week` → `Overdue` after 7 days; `Today` → `Overdue` the next day).<br>• Use `"waiting"` for externally gated tasks paired with a `scheduleNote` (e.g., `"Once certified copy arrives"`). *(Legacy free-form strings automatically normalize into a canonical bucket + `scheduleNote`.)* |
+| `timeframe` | `string` | `""` \| `"today"` \| `"this_week"` \| `"next_week"` \| `"later"` | Canonical pure-time **When** pill bucket only. **Never put free-form date ranges or trigger phrases here**—put those in `dueDate` and `scheduleNote`.<br>• If `dueDate` is provided, the board automatically computes and rolls the task through `Overdue` → `Today` → `This Week` → `Next Week` → `Later` as the calendar advances (you may leave `timeframe: ""` when `dueDate` is set).<br>• Even without a `dueDate`, relative buckets (`"today"`, `"this_week"`, `"next_week"`) are automatically anchored to the date set (`timeframeSetAt`) and roll forward as days pass (`Next Week` → `This Week` after 7 days → `Overdue` after 14 days; `This Week` → `Overdue` after 7 days; `Today` → `Overdue` the next day).<br>• For externally blocked or waiting tasks, place them in `lane: "parked"`, leave `timeframe: ""` (unless there is a specific check-in `dueDate`), and put the trigger in `scheduleNote` (e.g., `"Once certified copy arrives"`). *(Legacy free-form strings automatically normalize cleanly without losing their descriptive note.)* |
 
 ### Flexible Fields (Strings, Booleans & Structures)
 
@@ -214,7 +214,7 @@ When pasting JSON or loading a `.json` file in **Import AI Pack**, the user can 
     "id": "submit-apostilled-transcript-packet",
     "title": "Scan & upload certified transcript packet once apostille arrives",
     "lane": "parked",
-    "timeframe": "waiting",
+    "timeframe": "",
     "dueDate": "",
     "scheduleNote": "Once apostille arrives",
     "critical": true,
